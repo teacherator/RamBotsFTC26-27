@@ -24,13 +24,18 @@ package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
+import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 /*
  * This file includes a teleop (driver-controlled) file for the goBILDA® StarterBot with Mecanum
@@ -62,6 +67,7 @@ public class penelopemogszipties extends OpMode {
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
     private CRServo windmillServo = null;
+    private IMU imu = null;
 
 
     /*
@@ -74,8 +80,30 @@ public class penelopemogszipties extends OpMode {
      * in the launch() function to only run the windmill servo when the motor is spinning fast
      * enough to make a successful throw.
      */
-    public final int LAUNCHER_TARGET_VELOCITY = 1250; //2678 RPM
-    public final int LAUNCHER_MIN_VELOCITY = 1200; //2571 RPM
+    public final double INTAKE_SPEED = 0.75;
+    public final double OUTTAKE_SPEED = 0.40;
+    public final double LAUNCHER_SLOW_SCALE = 0.75;
+    public final double LAUNCHER_READY_FRACTION = 0.95;
+
+    double bigLauncherMaxVelocity;
+    double smallLauncherMaxVelocity;
+    double bigLauncherTarget;
+    double smallLauncherTarget;
+
+    // 180 turn (right stick click)
+    public final double TURN_KP = 0.012;
+    public final double TURN_KD = 0.0015;
+    public final double TURN_MAX_POWER = 0.8;
+    public final double TURN_MIN_POWER = 0.07;
+    public final double TURN_TOLERANCE_DEG = 1.0;
+    public final double TURN_SETTLED_RATE_DPS = 8.0;
+    public final double TURN_TIMEOUT_S = 2.5;
+    public final double TURN_CANCEL_STICK = 0.5;
+
+    boolean turning = false;
+    boolean lastRightStickButton = false;
+    double turnTargetHeading;
+    ElapsedTime turnTimer = new ElapsedTime();
 
 
     /*
@@ -113,6 +141,12 @@ public class penelopemogszipties extends OpMode {
         windmillServo = hardwareMap.get(CRServo.class, "windmillServo"); //CH 0
         leftIntakeServo = hardwareMap.get(CRServo.class, "leftIntakeServo"); //CH 1
         rightIntakeServo = hardwareMap.get(CRServo.class, "rightIntakeServo"); //CH 2
+
+        imu = hardwareMap.get(IMU.class, "imu");
+        imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
+                RevHubOrientationOnRobot.LogoFacingDirection.UP,
+                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD)));
+        imu.resetYaw();
 
         /*
          * To drive forward, most robots need the motor on one side to be reversed,
@@ -152,6 +186,9 @@ public class penelopemogszipties extends OpMode {
         smallLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         smallLauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+
+        bigLauncherMaxVelocity = bigLauncher.getMotorType().getAchieveableMaxTicksPerSecond();
+        smallLauncherMaxVelocity = smallLauncher.getMotorType().getAchieveableMaxTicksPerSecond();
 
         /*
          * set Feeders to an initial value to initialize the servo controller
@@ -202,7 +239,45 @@ public class penelopemogszipties extends OpMode {
          * Note, moving the joystick forward on most gamepads results in a negative signal, so
          * we invert it before passing it to the function.
          */
-        mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+        double forward = -gamepad1.left_stick_y;
+        double strafe = gamepad1.left_stick_x;
+        double rotate = gamepad1.right_stick_x;
+
+        boolean rightStickButton = gamepad1.right_stick_button;
+        if (rightStickButton && !lastRightStickButton && !turning) {
+            turnTargetHeading = wrapDegrees(getHeading() + 180.0);
+            turnTimer.reset();
+            turning = true;
+        }
+        lastRightStickButton = rightStickButton;
+
+        if (turning) {
+            boolean driverOverride = Math.abs(forward) > TURN_CANCEL_STICK
+                    || Math.abs(strafe) > TURN_CANCEL_STICK
+                    || Math.abs(rotate) > TURN_CANCEL_STICK;
+            if (driverOverride || turnTimer.seconds() > TURN_TIMEOUT_S) {
+                turning = false;
+            } else {
+                double error = wrapDegrees(turnTargetHeading - getHeading());
+                double rate = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
+                if (Math.abs(error) < TURN_TOLERANCE_DEG && Math.abs(rate) < TURN_SETTLED_RATE_DPS) {
+                    turning = false;
+                    rotate = 0;
+                } else {
+                    // IMU yaw is +CCW, mecanum rotate is +CW, so negate
+                    double ccwPower = TURN_KP * error - TURN_KD * rate;
+                    if (Math.abs(error) >= TURN_TOLERANCE_DEG) {
+                        ccwPower = Math.copySign(Math.max(Math.abs(ccwPower), TURN_MIN_POWER), ccwPower);
+                    }
+                    ccwPower = Math.max(-TURN_MAX_POWER, Math.min(TURN_MAX_POWER, ccwPower));
+                    rotate = -ccwPower;
+                }
+                forward = 0;
+                strafe = 0;
+            }
+        }
+
+        mecanumDrive(forward, strafe, rotate);
 
         /*
          * Set the intake power variable to equal the right trigger, minus the left trigger.
@@ -216,7 +291,7 @@ public class penelopemogszipties extends OpMode {
          * allow us to avoid setting the same motors/servos power more than once per loop. That can
          * create erratic behavior.
          */
-        intakePower = gamepad1.right_trigger - gamepad1.left_trigger;
+        intakePower = gamepad1.right_trigger * INTAKE_SPEED - gamepad1.left_trigger * OUTTAKE_SPEED;
 
         launch();
 
@@ -228,6 +303,8 @@ public class penelopemogszipties extends OpMode {
          * variable before we write it to our motor and servos.
          */
 
+        intakePower = Math.max(-1.0, Math.min(1.0, intakePower));
+
         intake.setPower(intakePower);
         leftIntakeServo.setPower(intakePower);
         rightIntakeServo.setPower(intakePower);
@@ -236,7 +313,10 @@ public class penelopemogszipties extends OpMode {
          * Show motor powers on the Driver Station via telemetry.
          */
         telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftFrontPower, rightFrontPower);
-        telemetry.addData("Triggers", "left (%.2f, right (%.2f)",gamepad1.left_trigger, gamepad1.right_trigger);
+        telemetry.addData("Triggers", "left (%.2f), right (%.2f)", gamepad1.left_trigger, gamepad1.right_trigger);
+        telemetry.addData("Big Launcher", "target %.0f, actual %.0f", bigLauncherTarget, bigLauncher.getVelocity());
+        telemetry.addData("Small Launcher", "target %.0f, actual %.0f", smallLauncherTarget, smallLauncher.getVelocity());
+        telemetry.addData("Heading", "%.1f%s", getHeading(), turning ? String.format(" -> %.1f (turning 180)", turnTargetHeading) : "");
     }
 
     /*
@@ -273,44 +353,48 @@ public class penelopemogszipties extends OpMode {
     }
 
     void launch() {
-        /*
-         * Calling gamepad1.right_bumper returns a boolean which will be true if the bumper is
-         * held down, and false if it is not. Notably, this will continue to be true for every
-         * cycle of our code that the driver holds down that bumper.
-         * The first step of our launch() function is checking to see if the user is currently
-         * holding down the right gamepad. If they are, then we want to start spinning up the bigLauncher.
-         * Otherwise, we start spinning the bigLauncher down.
-         */
-        if (gamepad1.right_bumper) {
-            bigLauncher.setVelocity(LAUNCHER_TARGET_VELOCITY);
-
+        // Big and small launchers are independent: run either, both, any speed combo.
+        // Big launcher: R1 = 100%, hold Triangle = 75% (Triangle wins if both held)
+        if (gamepad1.y) {
+            bigLauncherTarget = bigLauncherMaxVelocity * LAUNCHER_SLOW_SCALE;
+        } else if (gamepad1.right_bumper) {
+            bigLauncherTarget = bigLauncherMaxVelocity;
         } else {
-            bigLauncher.setVelocity(0);
+            bigLauncherTarget = 0;
         }
-        if (gamepad1.left_bumper) {
-            smallLauncher.setVelocity(LAUNCHER_TARGET_VELOCITY);
 
+        // Small launcher: L1 = 100%, hold Square = 75% (Square wins if both held)
+        if (gamepad1.x) {
+            smallLauncherTarget = smallLauncherMaxVelocity * LAUNCHER_SLOW_SCALE;
+        } else if (gamepad1.left_bumper) {
+            smallLauncherTarget = smallLauncherMaxVelocity;
         } else {
-            smallLauncher.setVelocity(0);
+            smallLauncherTarget = 0;
         }
-        /*
-         * Here we ask if the driver is currently pressing the right bumper, AND the bigLauncher is
-         * spinning fast enough to make a successful shot. If it is, then we will turn on the
-         * windmill servo to start feeding the elements into the bigLauncher motor. We also
-         * add some power to the intake power. This can sometimes help dislodge stuck elements from
-         * inside the hopper.
-         */
-        if (gamepad1.right_bumper && bigLauncher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
+
+        bigLauncher.setVelocity(bigLauncherTarget);
+        smallLauncher.setVelocity(smallLauncherTarget);
+
+        boolean bigReady = bigLauncherTarget > 0
+                && bigLauncher.getVelocity() > bigLauncherTarget * LAUNCHER_READY_FRACTION;
+        boolean smallReady = smallLauncherTarget > 0
+                && smallLauncher.getVelocity() > smallLauncherTarget * LAUNCHER_READY_FRACTION;
+
+        if (bigReady || smallReady) {
             windmillServo.setPower(1);
             intakePower += 0.5;
         } else {
             windmillServo.setPower(0);
         }
-        if (gamepad1.left_bumper && smallLauncher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
-            windmillServo.setPower(1);
-            intakePower += 0.5;
-        } else {
-            windmillServo.setPower(0); // unnecessary else watchlist
-        }
+    }
+
+    double getHeading() {
+        return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
+    }
+
+    double wrapDegrees(double angle) {
+        while (angle > 180) angle -= 360;
+        while (angle <= -180) angle += 360;
+        return angle;
     }
 }
