@@ -24,7 +24,8 @@ public class BioBuzzAutoSimple extends OpMode {
     final double LAUNCHER_TARGET_VELOCITY = 1500;
     final double LAUNCHER_MIN_VELOCITY = 1450;
 
-    private DcMotorEx launcher = null;
+    private DcMotorEx launcherBig = null;
+    private DcMotorEx launcherSmall = null;
     public DcMotor frontLeftMotor;
     public DcMotor frontRightMotor;
     public DcMotor backLeftMotor;
@@ -43,7 +44,7 @@ public class BioBuzzAutoSimple extends OpMode {
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime shootTimer = new ElapsedTime();
 
-    private enum AutoState { MOVE, SPIN_UP, SHOOT, DONE }
+    private enum AutoState { MOVE, SPIN_UP, SHOOT, MOVE_BACK, DONE }
     private AutoState autoState = AutoState.MOVE;
 
     private enum Direction { LEFT, RIGHT, FORWARD, BACKWARD }
@@ -53,7 +54,8 @@ public class BioBuzzAutoSimple extends OpMode {
 
     @Override
     public void init() {
-        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
+        launcherBig = hardwareMap.get(DcMotorEx.class, "launcherBig");
+        launcherSmall = hardwareMap.get(DcMotorEx.class, "launcherSmall");
         frontLeftMotor = hardwareMap.get(DcMotor.class, "frontLeftMotor");
         frontRightMotor = hardwareMap.get(DcMotor.class, "frontRightMotor");
         backLeftMotor = hardwareMap.get(DcMotor.class, "backLeftMotor");
@@ -119,36 +121,45 @@ public class BioBuzzAutoSimple extends OpMode {
                 if (timer.seconds() >= moveTime) {
                     mecanum_drivetrain(0, 0, 0); // Stop robot drivetrain
                    // move(Direction.BACKWARD);
-                    //autoState = AutoState.SPIN_UP;
+                    autoState = AutoState.SPIN_UP;
                 }
-                if (timer.seconds() >= moveTime+2) {
+                /*if (timer.seconds() >= moveTime+2) {
                     move(Direction.BACKWARD);
 
                 }
                 if (timer.seconds() >= moveTime+5) {
                     mecanum_drivetrain(0, 0, 0); // Stop robot drivetrain
                     autoState = AutoState.DONE;
-                }
+                }*/
                 break;
 
             case SPIN_UP:
-                /*launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
-                if (launcher.getVelocity() >= LAUNCHER_MIN_VELOCITY) {
+                launcherSmall.setVelocity(LAUNCHER_TARGET_VELOCITY);
+                if (launcherSmall.getVelocity() >= LAUNCHER_MIN_VELOCITY) {
                     shootTimer.reset();
                     autoState = AutoState.SHOOT;
-                }*/
-                autoState = AutoState.MOVE;
+                }
                 break;
 
             case SHOOT:
-                /*leftFeeder.setPower(FULL_SPEED);
-                rightFeeder.setPower(FULL_SPEED);
+                //leftFeeder.setPower(FULL_SPEED);
+                //rightFeeder.setPower(FULL_SPEED);
                 if (shootTimer.seconds() >= FEED_TIME_SECONDS) {
-                    leftFeeder.setPower(STOP_SPEED);
-                    rightFeeder.setPower(STOP_SPEED);
-                    launcher.setVelocity(STOP_SPEED);
-                    autoState = AutoState.DONE;
-                }*/
+                    //leftFeeder.setPower(STOP_SPEED);
+                    //rightFeeder.setPower(STOP_SPEED);
+                    launcherSmall.setVelocity(STOP_SPEED);
+                    autoState = AutoState.MOVE_BACK;
+                }
+                break;
+
+            case MOVE_BACK:
+                if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5) {
+                    //move(Direction.RIGHT);
+                    move(Direction.BACKWARD);
+                }
+                if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5 +moveTime){
+                    autoState= AutoState.DONE;
+                }
                 break;
 
             case DONE:
