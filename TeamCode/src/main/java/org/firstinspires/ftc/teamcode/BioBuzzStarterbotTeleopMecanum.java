@@ -56,7 +56,8 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
     private DcMotor leftBackDrive = null;
     private DcMotor rightFrontDrive = null;
     private DcMotor rightBackDrive = null;
-    private DcMotorEx launcher = null;
+    private DcMotorEx launcherSmall = null;
+    private DcMotorEx launcherBig = null;
     private DcMotor intake = null;
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
@@ -107,7 +108,8 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         leftBackDrive = hardwareMap.get(DcMotor.class, "backLeftMotor");//CH 2
         rightBackDrive = hardwareMap.get(DcMotor.class, "backRightMotor"); //CH 3
         intake = hardwareMap.get(DcMotor.class, "intake");//EH 0
-        launcher = hardwareMap.get(DcMotorEx.class, "launcher"); //CH 1
+        launcherBig = hardwareMap.get(DcMotorEx.class, "launcherBig"); //CH 1
+        launcherSmall = hardwareMap.get(DcMotorEx.class, "launcherSmall"); //CH 1
         windmillServo = hardwareMap.get(CRServo.class, "windmillServo"); //CH 0
         leftIntakeServo = hardwareMap.get(CRServo.class, "leftIntakeServo"); //CH 1
         rightIntakeServo = hardwareMap.get(CRServo.class, "rightIntakeServo"); //CH 2
@@ -143,10 +145,12 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * through any wiring.
          */
 
-        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        launcherBig.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        launcherSmall.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
 
+        launcherBig.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        launcherSmall.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
         /*
          * set Feeders to an initial value to initialize the servo controller
          */
@@ -276,10 +280,17 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * Otherwise, we start spinning the launcher down.
          */
         if (gamepad1.right_bumper) {
-            launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
+            launcherSmall.setVelocity(LAUNCHER_TARGET_VELOCITY);
 
         } else {
-            launcher.setVelocity(0);
+            launcherSmall.setVelocity(0);
+        }
+
+        if (gamepad1.left_bumper) {
+            launcherBig.setVelocity(LAUNCHER_TARGET_VELOCITY);
+
+        } else {
+            launcherBig.setVelocity(0);
         }
 
         /*
@@ -289,7 +300,14 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * add some power to the intake power. This can sometimes help dislodge stuck elements from
          * inside the hopper.
          */
-        if (gamepad1.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
+        if (gamepad1.right_bumper && launcherSmall.getVelocity() > LAUNCHER_MIN_VELOCITY) {
+            windmillServo.setPower(1);
+            intakePower += 0.5;
+        } else {
+            windmillServo.setPower(0);
+        }
+
+        if (gamepad1.left_bumper && launcherBig.getVelocity() > LAUNCHER_MIN_VELOCITY) {
             windmillServo.setPower(1);
             intakePower += 0.5;
         } else {
