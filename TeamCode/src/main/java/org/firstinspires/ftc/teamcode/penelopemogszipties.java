@@ -84,6 +84,7 @@ public class penelopemogszipties extends OpMode {
     public final double OUTTAKE_SPEED = 0.40;
     public final double LAUNCHER_SLOW_SCALE = 0.75;
     public final double LAUNCHER_READY_FRACTION = 0.95;
+    public final double SMALL_LAUNCHER_SCALE = 0.75;
 
     double bigLauncherMaxVelocity;
     double smallLauncherMaxVelocity;
@@ -363,11 +364,11 @@ public class penelopemogszipties extends OpMode {
             bigLauncherTarget = 0;
         }
 
-        // Small launcher: L1 = 100%, hold Square = 75% (Square wins if both held)
+        // Small launcher: L1 = 75%, hold Square = 75% (Square wins if both held)
         if (gamepad1.x) {
             smallLauncherTarget = smallLauncherMaxVelocity * LAUNCHER_SLOW_SCALE;
         } else if (gamepad1.left_bumper) {
-            smallLauncherTarget = smallLauncherMaxVelocity;
+            smallLauncherTarget = smallLauncherMaxVelocity * SMALL_LAUNCHER_SCALE;
         } else {
             smallLauncherTarget = 0;
         }
