@@ -33,7 +33,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
@@ -84,27 +83,15 @@ public class penelopemogszipties extends OpMode {
     public final double OUTTAKE_SPEED = 0.40;
     public final double LAUNCHER_SLOW_SCALE = 0.75;
     public final double LAUNCHER_READY_FRACTION = 0.95;
-    public final double SMALL_LAUNCHER_SCALE = 0.75;
+    public final double SMALL_LAUNCHER_SCALE = 0.75 * 0.75; // 75% of the old 75% = 56.25% of max
+    // Below (target - this) the small launcher runs at full power so it spins up right away.
+    public final double SMALL_LAUNCHER_SPINUP_BAND = 50;
 
     double bigLauncherMaxVelocity;
     double smallLauncherMaxVelocity;
     double bigLauncherTarget;
     double smallLauncherTarget;
 
-    // 180 turn (right stick click)
-    public final double TURN_KP = 0.012;
-    public final double TURN_KD = 0.0015;
-    public final double TURN_MAX_POWER = 0.8;
-    public final double TURN_MIN_POWER = 0.07;
-    public final double TURN_TOLERANCE_DEG = 1.0;
-    public final double TURN_SETTLED_RATE_DPS = 8.0;
-    public final double TURN_TIMEOUT_S = 2.5;
-    public final double TURN_CANCEL_STICK = 0.5;
-
-    boolean turning = false;
-    boolean lastRightStickButton = false;
-    double turnTargetHeading;
-    ElapsedTime turnTimer = new ElapsedTime();
 
 
     /*
@@ -244,40 +231,6 @@ public class penelopemogszipties extends OpMode {
         double strafe = gamepad1.left_stick_x;
         double rotate = gamepad1.right_stick_x;
 
-        boolean rightStickButton = gamepad1.right_stick_button;
-        if (rightStickButton && !lastRightStickButton && !turning) {
-            turnTargetHeading = wrapDegrees(getHeading() + 180.0);
-            turnTimer.reset();
-            turning = true;
-        }
-        lastRightStickButton = rightStickButton;
-
-        if (turning) {
-            boolean driverOverride = Math.abs(forward) > TURN_CANCEL_STICK
-                    || Math.abs(strafe) > TURN_CANCEL_STICK
-                    || Math.abs(rotate) > TURN_CANCEL_STICK;
-            if (driverOverride || turnTimer.seconds() > TURN_TIMEOUT_S) {
-                turning = false;
-            } else {
-                double error = wrapDegrees(turnTargetHeading - getHeading());
-                double rate = imu.getRobotAngularVelocity(AngleUnit.DEGREES).zRotationRate;
-                if (Math.abs(error) < TURN_TOLERANCE_DEG && Math.abs(rate) < TURN_SETTLED_RATE_DPS) {
-                    turning = false;
-                    rotate = 0;
-                } else {
-                    // IMU yaw is +CCW, mecanum rotate is +CW, so negate
-                    double ccwPower = TURN_KP * error - TURN_KD * rate;
-                    if (Math.abs(error) >= TURN_TOLERANCE_DEG) {
-                        ccwPower = Math.copySign(Math.max(Math.abs(ccwPower), TURN_MIN_POWER), ccwPower);
-                    }
-                    ccwPower = Math.max(-TURN_MAX_POWER, Math.min(TURN_MAX_POWER, ccwPower));
-                    rotate = -ccwPower;
-                }
-                forward = 0;
-                strafe = 0;
-            }
-        }
-
         mecanumDrive(forward, strafe, rotate);
 
         /*
@@ -317,7 +270,7 @@ public class penelopemogszipties extends OpMode {
         telemetry.addData("Triggers", "left (%.2f), right (%.2f)", gamepad1.left_trigger, gamepad1.right_trigger);
         telemetry.addData("Big Launcher", "target %.0f, actual %.0f", bigLauncherTarget, bigLauncher.getVelocity());
         telemetry.addData("Small Launcher", "target %.0f, actual %.0f", smallLauncherTarget, smallLauncher.getVelocity());
-        telemetry.addData("Heading", "%.1f%s", getHeading(), turning ? String.format(" -> %.1f (turning 180)", turnTargetHeading) : "");
+        telemetry.addData("Heading", "%.1f", getHeading());
     }
 
     /*
@@ -364,9 +317,9 @@ public class penelopemogszipties extends OpMode {
             bigLauncherTarget = 0;
         }
 
-        // Small launcher: L1 = 75%, hold Square = 75% (Square wins if both held)
+        // Small launcher: L1 or hold Square = SMALL_LAUNCHER_SCALE of max
         if (gamepad1.x) {
-            smallLauncherTarget = smallLauncherMaxVelocity * LAUNCHER_SLOW_SCALE;
+            smallLauncherTarget = smallLauncherMaxVelocity * SMALL_LAUNCHER_SCALE;
         } else if (gamepad1.left_bumper) {
             smallLauncherTarget = smallLauncherMaxVelocity * SMALL_LAUNCHER_SCALE;
         } else {
@@ -374,7 +327,12 @@ public class penelopemogszipties extends OpMode {
         }
 
         bigLauncher.setVelocity(bigLauncherTarget);
-        smallLauncher.setVelocity(smallLauncherTarget);
+        if (smallLauncherTarget > 0
+                && smallLauncher.getVelocity() < smallLauncherTarget - SMALL_LAUNCHER_SPINUP_BAND) {
+            smallLauncher.setPower(1.0); // full power until close, then hold with velocity PID
+        } else {
+            smallLauncher.setVelocity(smallLauncherTarget);
+        }
 
         boolean bigReady = bigLauncherTarget > 0
                 && bigLauncher.getVelocity() > bigLauncherTarget * LAUNCHER_READY_FRACTION;
@@ -391,11 +349,5 @@ public class penelopemogszipties extends OpMode {
 
     double getHeading() {
         return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
-    }
-
-    double wrapDegrees(double angle) {
-        while (angle > 180) angle -= 360;
-        while (angle <= -180) angle += 360;
-        return angle;
     }
 }
