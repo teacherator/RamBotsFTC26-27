@@ -125,6 +125,8 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
         leftBackDrive.setDirection(DcMotor.Direction.REVERSE);
         rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
+       // launcherBig.setDirection(DcMotor.Direction.REVERSE);
+        launcherSmall.setDirection(DcMotor.Direction.REVERSE);
 
         /*
          * Setting zeroPowerBehavior to BRAKE enables a "brake mode". This causes the motor to
