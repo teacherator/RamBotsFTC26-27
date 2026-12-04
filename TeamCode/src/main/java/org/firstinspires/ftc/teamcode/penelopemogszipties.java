@@ -83,8 +83,7 @@ public class penelopemogszipties extends OpMode {
     public final double OUTTAKE_SPEED = 0.40;
     public final double LAUNCHER_SLOW_SCALE = 0.75;
     public final double LAUNCHER_READY_FRACTION = 0.95;
-    public final double SMALL_LAUNCHER_SCALE = 0.5;
-    // Below (target - this) the small launcher runs at full power so it spins up right away.
+    public final double SMALL_LAUNCHER_SCALE = 0.75;
     public final double SMALL_LAUNCHER_SPINUP_BAND = 50;
 
     double bigLauncherMaxVelocity;
