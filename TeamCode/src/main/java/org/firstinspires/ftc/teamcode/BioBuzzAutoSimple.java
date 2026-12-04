@@ -112,10 +112,10 @@ public class BioBuzzAutoSimple extends OpMode {
                 // Move based on selected alliance (RED = Strafe Left, BLUE = Strafe Right)
                 if (alliance == Alliance.RED && timer.seconds()<moveTime) {
                     //move(Direction.LEFT);
-                    move(Direction.FORWARD);
+                    move(Direction.RIGHT);
                 } else if (timer.seconds()<moveTime) {
                     //move(Direction.RIGHT);
-                    move(Direction.FORWARD);
+                    move(Direction.LEFT);
                 }
 
                 if (timer.seconds() >= moveTime) {
@@ -153,9 +153,15 @@ public class BioBuzzAutoSimple extends OpMode {
                 break;
 
             case MOVE_BACK:
-                if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5) {
+                if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5 && alliance == Alliance.RED) {
                     //move(Direction.RIGHT);
-                    move(Direction.BACKWARD);
+                    move(Direction.LEFT);
+
+                }
+                if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5 && alliance == Alliance.BLUE) {
+                    //move(Direction.RIGHT);
+                    move(Direction.RIGHT);
+
                 }
                 if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5 +moveTime){
                     autoState= AutoState.DONE;
