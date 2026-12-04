@@ -40,16 +40,17 @@ public class BioBuzzAutoSimple extends OpMode {
     double backLeftPower = 0;
     double backRightPower = 0;
 
-    double moveTime = 2.0; // seconds
+    double moveTime = 2.0; // seconds - parking moving to the shooter area and then returning for the same time back and forth
 
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime shootTimer = new ElapsedTime();
 
-    private enum AutoState { MOVE, SPIN_UP, SHOOT, MOVE_BACK, DONE }
+    private enum AutoState { MOVE, SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE }
     private AutoState autoState = AutoState.MOVE;
 
     private enum Direction { LEFT, RIGHT, FORWARD, BACKWARD }
     private enum Alliance { RED, BLUE }
+
 
     private Alliance alliance = Alliance.RED;
 
@@ -169,6 +170,17 @@ public class BioBuzzAutoSimple extends OpMode {
                     move(Direction.RIGHT);
                 }
                 if (shootTimer.seconds() >= moveTime) {
+                    timer.reset();
+                    autoState = AutoState.PARK;
+                }
+                break;
+            case PARK:
+                if (alliance == Alliance.RED) {
+                    move(Direction.BACKWARD);
+                } else {
+                    move(Direction.FORWARD);
+                }
+                if (shootTimer.seconds() >= moveTime- 0.5) { // might need to play around with this because the movetime to park is different
                     autoState = AutoState.DONE;
                 }
                 break;

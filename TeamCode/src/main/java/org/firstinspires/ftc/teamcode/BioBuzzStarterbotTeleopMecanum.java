@@ -164,7 +164,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * Much like our drivetrain motors, we set the right intake servo to reverse so that both
          * servos work to pull elements into the intake.
          */
-        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
+        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);//need to observe servos are turning the right way (turning inward)
         windmillServo.setDirection(DcMotorSimple.Direction.REVERSE);
 
         /*
@@ -229,7 +229,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          */
 
         intake.setPower(intakePower);
-        leftIntakeServo.setPower(intakePower);
+        leftIntakeServo.setPower(intakePower);//same as intake power
         rightIntakeServo.setPower(intakePower);
 
         /*
