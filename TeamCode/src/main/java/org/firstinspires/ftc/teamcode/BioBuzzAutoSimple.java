@@ -21,8 +21,8 @@ public class BioBuzzAutoSimple extends OpMode {
     final double STOP_SPEED = 0.0;
     final double FULL_SPEED = 1.0;
 
-    final double LAUNCHER_TARGET_VELOCITY = 1500;
-    final double LAUNCHER_MIN_VELOCITY = 1450;
+    final double LAUNCHER_TARGET_VELOCITY = 1250;
+    final double LAUNCHER_MIN_VELOCITY = 1200;
 
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
@@ -30,6 +30,7 @@ public class BioBuzzAutoSimple extends OpMode {
     public DcMotor frontRightMotor;
     public DcMotor backLeftMotor;
     public DcMotor backRightMotor;
+    private DcMotor intake = null;
 /*
     private CRServo leftFeeder = null;
     private CRServo rightFeeder = null;
@@ -60,8 +61,9 @@ public class BioBuzzAutoSimple extends OpMode {
         frontRightMotor = hardwareMap.get(DcMotor.class, "frontRightMotor");
         backLeftMotor = hardwareMap.get(DcMotor.class, "backLeftMotor");
         backRightMotor = hardwareMap.get(DcMotor.class, "backRightMotor");
+        intake = hardwareMap.get(DcMotor.class, "intake");//EH 0
 
-       // frontRightMotor.setDirection(DcMotor.Direction.REVERSE);
+        // frontRightMotor.setDirection(DcMotor.Direction.REVERSE);
       //  backRightMotor.setDirection(DcMotor.Direction.REVERSE);
 
         frontLeftMotor.setDirection(DcMotor.Direction.REVERSE);
@@ -69,10 +71,15 @@ public class BioBuzzAutoSimple extends OpMode {
         backLeftMotor.setDirection(DcMotor.Direction.REVERSE);
         backRightMotor.setDirection(DcMotor.Direction.FORWARD);
 
+
+        // launcherBig.setDirection(DcMotor.Direction.REVERSE);
+        launcherSmall.setDirection(DcMotor.Direction.REVERSE);
+
         frontLeftMotor.setZeroPowerBehavior(BRAKE);
         frontRightMotor.setZeroPowerBehavior(BRAKE);
         backLeftMotor.setZeroPowerBehavior(BRAKE);
         backRightMotor.setZeroPowerBehavior(BRAKE);
+        intake.setZeroPowerBehavior(BRAKE);
         /*
         launcher.setZeroPowerBehavior(BRAKE);
 
@@ -88,14 +95,14 @@ public class BioBuzzAutoSimple extends OpMode {
 
     @Override
     public void init_loop() {
-        if (gamepad2.square) {
+        if (gamepad1.square) {
             alliance = Alliance.RED;
-        } else if (gamepad2.circle) {
+        } else if (gamepad1.circle) {
             alliance = Alliance.BLUE;
         }
 
-        telemetry.addData("Press circle", "for BLUE Alliance");
-        telemetry.addData("Press square", "for RED Alliance");
+        telemetry.addData("Press square", "for RED Alliance - move right");
+        telemetry.addData("Press circle", "for BLUE Alliance - move left");
         telemetry.addData("Selected Alliance", alliance);
     }
 
@@ -112,10 +119,10 @@ public class BioBuzzAutoSimple extends OpMode {
                 // Move based on selected alliance (RED = Strafe Left, BLUE = Strafe Right)
                 if (alliance == Alliance.RED && timer.seconds()<moveTime) {
                     //move(Direction.LEFT);
-                    move(Direction.FORWARD);
-                } else if (timer.seconds()<moveTime) {
+                    move(Direction.RIGHT);
+                } else if (alliance == Alliance.BLUE && timer.seconds()<moveTime) {
                     //move(Direction.RIGHT);
-                    move(Direction.FORWARD);
+                    move(Direction.LEFT);
                 }
 
                 if (timer.seconds() >= moveTime) {
@@ -144,21 +151,25 @@ public class BioBuzzAutoSimple extends OpMode {
             case SHOOT:
                 //leftFeeder.setPower(FULL_SPEED);
                 //rightFeeder.setPower(FULL_SPEED);
-                if (shootTimer.seconds() >= FEED_TIME_SECONDS) {
+                intake.setPower(.75);
+                if (shootTimer.seconds() >= FEED_TIME_SECONDS + 2) {
                     //leftFeeder.setPower(STOP_SPEED);
                     //rightFeeder.setPower(STOP_SPEED);
+                    intake.setPower(STOP_SPEED);
                     launcherSmall.setVelocity(STOP_SPEED);
+                    shootTimer.reset();
                     autoState = AutoState.MOVE_BACK;
                 }
                 break;
 
             case MOVE_BACK:
-                if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5) {
-                    //move(Direction.RIGHT);
-                    move(Direction.BACKWARD);
+                if (alliance == Alliance.RED) {
+                    move(Direction.LEFT);
+                } else {
+                    move(Direction.RIGHT);
                 }
-                if (timer.seconds()>moveTime+FEED_TIME_SECONDS+0.5 +moveTime){
-                    autoState= AutoState.DONE;
+                if (shootTimer.seconds() >= moveTime) {
+                    autoState = AutoState.DONE;
                 }
                 break;
 
