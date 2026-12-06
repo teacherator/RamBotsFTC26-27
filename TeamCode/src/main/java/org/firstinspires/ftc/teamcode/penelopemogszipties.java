@@ -28,6 +28,7 @@ import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -65,7 +66,7 @@ public class penelopemogszipties extends OpMode {
     private DcMotor intake = null;
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
-    private CRServo windmillServo = null;
+    private Servo windmillServo = null;
     private IMU imu = null;
 
 
@@ -125,7 +126,7 @@ public class penelopemogszipties extends OpMode {
         intake = hardwareMap.get(DcMotor.class, "intake");//EH 0
         bigLauncher = hardwareMap.get(DcMotorEx.class, "bigLauncher"); //CH 1
         smallLauncher = hardwareMap.get(DcMotorEx.class, "smallLauncher"); //CH 1
-        windmillServo = hardwareMap.get(CRServo.class, "windmillServo"); //CH 0
+        windmillServo = hardwareMap.get(Servo.class, "windmillServo"); //CH 0
         leftIntakeServo = hardwareMap.get(CRServo.class, "leftIntakeServo"); //CH 1
         rightIntakeServo = hardwareMap.get(CRServo.class, "rightIntakeServo"); //CH 2
 
@@ -189,7 +190,8 @@ public class penelopemogszipties extends OpMode {
          * servos work to pull elements into the intake.
          */
         rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
-        windmillServo.setDirection(DcMotorSimple.Direction.REVERSE);
+        //windmillServo .setDirection(DcMotorSimple.Direction.REVERSE);
+        windmillServo.setPosition(0.5); // Start at 90 degrees
 
         /*
          * Tell the driver that initialization is complete.
@@ -339,10 +341,15 @@ public class penelopemogszipties extends OpMode {
                 && smallLauncher.getVelocity() > smallLauncherTarget * LAUNCHER_READY_FRACTION;
 
         if (bigReady || smallReady) {
-            windmillServo.setPower(1);
+            //windmillServo.setPower(1);
+            windmillServo.setPosition(0); // 0 degrees
+
+
             intakePower += 0.5;
         } else {
-            windmillServo.setPower(0);
+           // windmillServo.setPower(0);
+            windmillServo.setPosition(0.5); // Start at 90 degrees
+
         }
     }
 
