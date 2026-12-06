@@ -21,8 +21,8 @@ public class BioBuzzAutoSimple extends OpMode {
     final double STOP_SPEED = 0.0;
     final double FULL_SPEED = 1.0;
 
-    final double LAUNCHER_TARGET_VELOCITY = 1250;
-    final double LAUNCHER_MIN_VELOCITY = 1200;
+    final double LAUNCHER_TARGET_VELOCITY = 1300;
+    final double LAUNCHER_MIN_VELOCITY = 1250;
 
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
@@ -142,6 +142,9 @@ public class BioBuzzAutoSimple extends OpMode {
                 break;
 
             case SPIN_UP:
+                if (timer.seconds()<= moveTime+ 0.2) {
+                    move(Direction.FORWARD);
+                }
                 launcherSmall.setVelocity(LAUNCHER_TARGET_VELOCITY);
                 if (launcherSmall.getVelocity() >= LAUNCHER_MIN_VELOCITY) {
                     shootTimer.reset();
@@ -153,7 +156,7 @@ public class BioBuzzAutoSimple extends OpMode {
                 //leftFeeder.setPower(FULL_SPEED);
                 //rightFeeder.setPower(FULL_SPEED);
                 intake.setPower(.75);
-                if (shootTimer.seconds() >= FEED_TIME_SECONDS + 2) {
+                if (shootTimer.seconds() >= FEED_TIME_SECONDS + 2.2) {
                     //leftFeeder.setPower(STOP_SPEED);
                     //rightFeeder.setPower(STOP_SPEED);
                     intake.setPower(STOP_SPEED);
@@ -169,7 +172,7 @@ public class BioBuzzAutoSimple extends OpMode {
                 } else {
                     move(Direction.RIGHT);
                 }
-                if (shootTimer.seconds() >= moveTime) {
+                if (shootTimer.seconds() >= moveTime-0.3) {
                     timer.reset();
                     autoState = AutoState.PARK;
                 }
