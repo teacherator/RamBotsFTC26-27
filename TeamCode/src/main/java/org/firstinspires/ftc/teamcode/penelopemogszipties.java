@@ -27,12 +27,12 @@ import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
@@ -51,7 +51,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  * we will also need to adjust the "PIDF" coefficients with some that are a better fit for our application.
  */
 
-@TeleOp(name = "Penelope code mogs", group = "StarterBot")
+@TeleOp(name = "PeNeLoPe", group = "StarterBot")
 //@Disabled
 public class penelopemogszipties extends OpMode {
 
@@ -63,9 +63,7 @@ public class penelopemogszipties extends OpMode {
     private DcMotorEx bigLauncher = null;
     private DcMotorEx smallLauncher = null;
     private DcMotor intake = null;
-    private CRServo leftIntakeServo = null;
-    private CRServo rightIntakeServo = null;
-    private CRServo windmillServo = null;
+    private Servo pinServo = null;
     private IMU imu = null;
 
 
@@ -76,20 +74,32 @@ public class penelopemogszipties extends OpMode {
      * by dividing the value by 28, to get to revolutions per second, before multiplying by 60
      * to get revolutions per minute.
      * We pass the target velocity variable to our motor to set the goal. We use the min velocity
-     * in the launch() function to only run the windmill servo when the motor is spinning fast
+     * in the launch() function to only boost the intake when the motor is spinning fast
      * enough to make a successful throw.
      */
     public final double INTAKE_SPEED = 0.75;
     public final double OUTTAKE_SPEED = 0.40;
-    public final double LAUNCHER_SLOW_SCALE = 0.75;
+    public final double LAUNCHER_SCALE = 0.75; // both launchers always run at this fraction of max
     public final double LAUNCHER_READY_FRACTION = 0.95;
-    public final double SMALL_LAUNCHER_SCALE = 0.75;
-    public final double SMALL_LAUNCHER_SPINUP_BAND = 50;
 
     double bigLauncherMaxVelocity;
     double smallLauncherMaxVelocity;
     double bigLauncherTarget;
     double smallLauncherTarget;
+
+    /*
+     * pinServo: press A (Cross) and it swings 90 degrees left, then returns after 1.5 seconds.
+     * On a standard 180-degree servo, 90 degrees = 0.5 of the 0-1 position range.
+     * If your servo has a 300-degree range (e.g. goBILDA default), 90 degrees is about 0.3.
+     * If it swings right instead of left, change PIN_LEFT to PIN_HOME + 0.5 (i.e. 1.0).
+     */
+    public final double PIN_HOME = 0.5;
+    public final double PIN_LEFT = 0.0;
+    public final double PIN_HOLD_SECONDS = 1.5;
+
+    ElapsedTime pinTimer = new ElapsedTime();
+    boolean pinOut = false;
+    boolean lastA = false;
 
 
 
@@ -125,9 +135,7 @@ public class penelopemogszipties extends OpMode {
         intake = hardwareMap.get(DcMotor.class, "intake");//EH 0
         bigLauncher = hardwareMap.get(DcMotorEx.class, "bigLauncher"); //CH 1
         smallLauncher = hardwareMap.get(DcMotorEx.class, "smallLauncher"); //CH 1
-        windmillServo = hardwareMap.get(CRServo.class, "windmillServo"); //CH 0
-        leftIntakeServo = hardwareMap.get(CRServo.class, "leftIntakeServo"); //CH 1
-        rightIntakeServo = hardwareMap.get(CRServo.class, "rightIntakeServo"); //CH 2
+        pinServo = hardwareMap.get(Servo.class, "pinServo"); //CH 0
 
         imu = hardwareMap.get(IMU.class, "imu");
         imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(
@@ -178,18 +186,9 @@ public class penelopemogszipties extends OpMode {
         smallLauncherMaxVelocity = smallLauncher.getMotorType().getAchieveableMaxTicksPerSecond();
 
         /*
-         * set Feeders to an initial value to initialize the servo controller
+         * Put the pin servo in its home position.
          */
-        leftIntakeServo.setPower(0);
-        rightIntakeServo.setPower(0);
-        windmillServo.setPower(0);
-
-        /*
-         * Much like our drivetrain motors, we set the right intake servo to reverse so that both
-         * servos work to pull elements into the intake.
-         */
-        rightIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE);
-        windmillServo.setDirection(DcMotorSimple.Direction.REVERSE);
+        pinServo.setPosition(PIN_HOME);
 
         /*
          * Tell the driver that initialization is complete.
@@ -226,7 +225,7 @@ public class penelopemogszipties extends OpMode {
          * Note, moving the joystick forward on most gamepads results in a negative signal, so
          * we invert it before passing it to the function.
          */
-        double forward = -gamepad1.left_stick_y;
+        double forward = -gamepad1.left_stick_y; // notice
         double strafe = gamepad1.left_stick_x;
         double rotate = gamepad1.right_stick_x;
 
@@ -247,6 +246,7 @@ public class penelopemogszipties extends OpMode {
         intakePower = gamepad1.right_trigger * INTAKE_SPEED - gamepad1.left_trigger * OUTTAKE_SPEED;
 
         launch();
+        pin();
 
         /*
          * Here we set our intake motor and servos to their intake power. The order of operations
@@ -259,16 +259,15 @@ public class penelopemogszipties extends OpMode {
         intakePower = Math.max(-1.0, Math.min(1.0, intakePower));
 
         intake.setPower(intakePower);
-        leftIntakeServo.setPower(intakePower);
-        rightIntakeServo.setPower(intakePower);
 
         /*
          * Show motor powers on the Driver Station via telemetry.
          */
         telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftFrontPower, rightFrontPower);
         telemetry.addData("Triggers", "left (%.2f), right (%.2f)", gamepad1.left_trigger, gamepad1.right_trigger);
-        telemetry.addData("Big Launcher", "target %.0f, actual %.0f", bigLauncherTarget, bigLauncher.getVelocity());
-        telemetry.addData("Small Launcher", "target %.0f, actual %.0f", smallLauncherTarget, smallLauncher.getVelocity());
+        telemetry.addData("Big Launcher", "target %.0f, actual %.0f, max %.0f", bigLauncherTarget, bigLauncher.getVelocity(), bigLauncherMaxVelocity);
+        telemetry.addData("Small Launcher", "target %.0f, actual %.0f, max %.0f", smallLauncherTarget, smallLauncher.getVelocity(), smallLauncherMaxVelocity);
+        telemetry.addData("Pin Servo", pinOut ? "LEFT" : "HOME");
         telemetry.addData("Heading", "%.1f", getHeading());
     }
 
@@ -306,43 +305,40 @@ public class penelopemogszipties extends OpMode {
     }
 
     void launch() {
-        // Big and small launchers are independent: run either, both, any speed combo.
-        // Big launcher: R1 = 100%, hold Triangle = 75% (Triangle wins if both held)
-        if (gamepad1.y) {
-            bigLauncherTarget = bigLauncherMaxVelocity * LAUNCHER_SLOW_SCALE;
-        } else if (gamepad1.right_bumper) {
-            bigLauncherTarget = bigLauncherMaxVelocity;
-        } else {
-            bigLauncherTarget = 0;
-        }
+        // Both launchers run at LAUNCHER_SCALE (75%) of max, never higher.
+        // Big launcher: R1 or Triangle. Small launcher: L1 or Square.
+        bigLauncherTarget = (gamepad1.y || gamepad1.right_bumper)
+                ? bigLauncherMaxVelocity * LAUNCHER_SCALE : 0;
+        smallLauncherTarget = (gamepad1.x || gamepad1.left_bumper)
+                ? smallLauncherMaxVelocity * LAUNCHER_SCALE : 0;
 
-        // Small launcher: L1 or hold Square = SMALL_LAUNCHER_SCALE of max
-        if (gamepad1.x) {
-            smallLauncherTarget = smallLauncherMaxVelocity * SMALL_LAUNCHER_SCALE;
-        } else if (gamepad1.left_bumper) {
-            smallLauncherTarget = smallLauncherMaxVelocity * SMALL_LAUNCHER_SCALE;
-        } else {
-            smallLauncherTarget = 0;
-        }
-
+        // Velocity control only (no full-power spin-up bursts).
         bigLauncher.setVelocity(bigLauncherTarget);
-        if (smallLauncherTarget > 0
-                && smallLauncher.getVelocity() < smallLauncherTarget - SMALL_LAUNCHER_SPINUP_BAND) {
-            smallLauncher.setPower(1.0); // full power until close, then hold with velocity PID
-        } else {
-            smallLauncher.setVelocity(smallLauncherTarget);
-        }
+        smallLauncher.setVelocity(smallLauncherTarget);
 
         boolean bigReady = bigLauncherTarget > 0
-                && bigLauncher.getVelocity() > bigLauncherTarget * LAUNCHER_READY_FRACTION;
+                && Math.abs(bigLauncher.getVelocity()) > bigLauncherTarget * LAUNCHER_READY_FRACTION;
         boolean smallReady = smallLauncherTarget > 0
-                && smallLauncher.getVelocity() > smallLauncherTarget * LAUNCHER_READY_FRACTION;
+                && Math.abs(smallLauncher.getVelocity()) > smallLauncherTarget * LAUNCHER_READY_FRACTION;
 
         if (bigReady || smallReady) {
-            windmillServo.setPower(1);
             intakePower += 0.5;
-        } else {
-            windmillServo.setPower(0);
+        }
+    }
+
+    void pin() {
+        // Rising edge of A (Cross): swing the pin 90 degrees left and start the timer.
+        if (gamepad1.a && !lastA && !pinOut) {
+            pinServo.setPosition(PIN_LEFT);
+            pinTimer.reset();
+            pinOut = true;
+        }
+        lastA = gamepad1.a;
+
+        // After 1.5 seconds, bring it back home.
+        if (pinOut && pinTimer.seconds() >= PIN_HOLD_SECONDS) {
+            pinServo.setPosition(PIN_HOME);
+            pinOut = false;
         }
     }
 
