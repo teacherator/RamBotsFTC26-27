@@ -77,9 +77,9 @@ public class penelopemogszipties extends OpMode {
      * in the launch() function to only boost the intake when the motor is spinning fast
      * enough to make a successful throw.
      */
-    public final double INTAKE_SPEED = 0.75;
+    public final double INTAKE_SPEED = 0.100;
     public final double OUTTAKE_SPEED = 0.40;
-    public final double LAUNCHER_SCALE = 0.75; // both launchers always run at this fraction of max
+    public final double LAUNCHER_SCALE = 0.47; // both launchers always run at this fraction of max
     public final double LAUNCHER_READY_FRACTION = 0.95;
 
     double bigLauncherMaxVelocity;
@@ -88,7 +88,7 @@ public class penelopemogszipties extends OpMode {
     double smallLauncherTarget;
 
     /*
-     * pinServo: press A (Cross) and it swings 90 degrees left, then returns after 1.5 seconds.
+     * pinServo: press CIRCLE and it swings 90 degrees left, then returns after 1.5 seconds.
      * On a standard 180-degree servo, 90 degrees = 0.5 of the 0-1 position range.
      * If your servo has a 300-degree range (e.g. goBILDA default), 90 degrees is about 0.3.
      * If it swings right instead of left, change PIN_LEFT to PIN_HOME + 0.5 (i.e. 1.0).
@@ -99,7 +99,43 @@ public class penelopemogszipties extends OpMode {
 
     ElapsedTime pinTimer = new ElapsedTime();
     boolean pinOut = false;
-    boolean lastA = false;
+    boolean lastCircle = false;
+
+    /*
+     * ======================== DRIVING SETTINGS (PS5 controller, gamepad1) ========================
+     *
+     *   LEFT STICK  up/down    = drive FORWARD / BACKWARD (straight only)
+     *   LEFT STICK  left/right = TURN in place left / right (never drives forward while turning)
+     *   RIGHT STICK left/right = STRAFE (slide sideways) left / right. Up/down on it does nothing.
+     *   Clicking the sticks (L3 / R3) does nothing.
+     *
+     * STICK_DEADZONE: stick values smaller than this are ignored, so a stick that doesn't sit
+     *                 perfectly at 0 won't make the robot creep.
+     *
+     * HEADING_HOLD:   when you are NOT turning, the robot uses the gyro (IMU) to keep facing the
+     *                 same way. This is what stops the robot drifting/curving when you strafe or
+     *                 drive straight.
+     *                 >>> If the robot slowly SPINS by itself when you strafe or drive, change
+     *                 >>> HEADING_HOLD_SIGN from 1.0 to -1.0. If that still doesn't fix it,
+     *                 >>> set HEADING_HOLD to false.
+     *
+     * MOTOR TEST:     hold a D-PAD button to spin ONE wheel forward slowly, so you can check
+     *                 each motor is plugged in / named right and spins the right way:
+     *                   D-pad UP = front-left,  RIGHT = front-right,
+     *                   DOWN = back-right,      LEFT = back-left
+     *                 Every wheel should roll the robot FORWARD. If one rolls backward, flip its
+     *                 setDirection(...) line in init(). If the wrong wheel spins, the names in
+     *                 the Driver Station robot configuration are on the wrong ports.
+     * =============================================================================================
+     */
+    public final double STICK_DEADZONE = 0.08;
+    public final boolean HEADING_HOLD = true;
+    public final double HEADING_HOLD_SIGN = 1.0;
+    public final double HEADING_HOLD_GAIN = 0.02;   // how hard it corrects (power per degree off)
+    public final double HEADING_HOLD_MAX = 0.3;     // max correction power
+    public final double MOTOR_TEST_POWER = 0.3;
+
+    double targetHeading = 0;
 
 
 
@@ -215,21 +251,40 @@ public class penelopemogszipties extends OpMode {
      */
     @Override
     public void loop() {
-        /*
-         * Here we call a function called mecanumDrive. The mecanumDrive function takes the input from
-         * the joysticks, and applies power to the drive motors to move the robot as requested
-         * by the driver. Moving the left joystick forwards/back moves all motors forwards/back,
-         * moving the right joystick left/right rotates the robot clockwise or counterclockwise,
-         * and moving the left joystick left moves the motors in the right way to create a sideways
-         * "strafe" movement. Combinations of these inputs can be used to create more complex maneuvers.
-         * Note, moving the joystick forward on most gamepads results in a negative signal, so
-         * we invert it before passing it to the function.
-         */
-        double forward = -gamepad1.left_stick_y; // notice
-        double strafe = gamepad1.left_stick_x;
-        double rotate = gamepad1.right_stick_x;
+        // ============================== DRIVING ==============================
+        // (see DRIVING SETTINGS at the top of the file for what each stick does)
 
-        mecanumDrive(forward, strafe, rotate);
+        // ---- MOTOR TEST: hold a D-pad button to spin one wheel. Skips normal driving. ----
+        if (gamepad1.dpad_up || gamepad1.dpad_right || gamepad1.dpad_down || gamepad1.dpad_left) {
+            motorTest();
+        } else {
+            // Read the sticks. Pushing a stick UP gives a negative number, so we flip it.
+            double forward = deadzone(-gamepad1.left_stick_y); // LEFT stick up/down    = forward/back
+            double turn    = deadzone(gamepad1.left_stick_x);  // LEFT stick left/right = turn
+            double strafe  = deadzone(gamepad1.right_stick_x); // RIGHT stick left/right = strafe
+
+            // LEFT stick does ONE thing at a time: whichever way you push it more wins.
+            // So turning never also drives forward, and driving never also turns.
+            if (Math.abs(turn) > Math.abs(forward)) {
+                forward = 0;   // turning only
+            } else {
+                turn = 0;      // driving only
+            }
+
+            // HEADING HOLD: when not turning, use the gyro to keep the robot pointed straight.
+            if (turn != 0 || !HEADING_HOLD) {
+                targetHeading = getHeading();        // remember where we're facing now
+            } else if (forward != 0 || strafe != 0) {
+                double error = angleWrap(getHeading() - targetHeading);
+                turn = HEADING_HOLD_SIGN * error * HEADING_HOLD_GAIN;
+                turn = Math.max(-HEADING_HOLD_MAX, Math.min(HEADING_HOLD_MAX, turn));
+            } else {
+                targetHeading = getHeading();        // sitting still: nothing to hold
+            }
+
+            mecanumDrive(forward, strafe, turn);
+        }
+        // ============================ END DRIVING ============================
 
         /*
          * Set the intake power variable to equal the right trigger, minus the left trigger.
@@ -263,7 +318,10 @@ public class penelopemogszipties extends OpMode {
         /*
          * Show motor powers on the Driver Station via telemetry.
          */
-        telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftFrontPower, rightFrontPower);
+        telemetry.addData("Sticks RAW", "LX %.2f  LY %.2f  RX %.2f  RY %.2f",
+                gamepad1.left_stick_x, gamepad1.left_stick_y, gamepad1.right_stick_x, gamepad1.right_stick_y);
+        telemetry.addData("Wheels", "LF %.2f  RF %.2f  LB %.2f  RB %.2f",
+                leftFrontPower, rightFrontPower, leftBackPower, rightBackPower);
         telemetry.addData("Triggers", "left (%.2f), right (%.2f)", gamepad1.left_trigger, gamepad1.right_trigger);
         telemetry.addData("Big Launcher", "target %.0f, actual %.0f, max %.0f", bigLauncherTarget, bigLauncher.getVelocity(), bigLauncherMaxVelocity);
         telemetry.addData("Small Launcher", "target %.0f, actual %.0f, max %.0f", smallLauncherTarget, smallLauncher.getVelocity(), smallLauncherMaxVelocity);
@@ -304,6 +362,32 @@ public class penelopemogszipties extends OpMode {
         rightBackDrive.setPower(rightBackPower);
     }
 
+    // Ignore tiny stick movements so the robot doesn't creep.
+    double deadzone(double value) {
+        return Math.abs(value) < STICK_DEADZONE ? 0 : value;
+    }
+
+    // Keeps an angle between -180 and 180 degrees.
+    double angleWrap(double degrees) {
+        while (degrees > 180) degrees -= 360;
+        while (degrees < -180) degrees += 360;
+        return degrees;
+    }
+
+    // MOTOR TEST: hold a D-pad button to spin ONE wheel forward slowly.
+    void motorTest() {
+        leftFrontPower  = gamepad1.dpad_up    ? MOTOR_TEST_POWER : 0; // D-pad UP    = front-left
+        rightFrontPower = gamepad1.dpad_right ? MOTOR_TEST_POWER : 0; // D-pad RIGHT = front-right
+        rightBackPower  = gamepad1.dpad_down  ? MOTOR_TEST_POWER : 0; // D-pad DOWN  = back-right
+        leftBackPower   = gamepad1.dpad_left  ? MOTOR_TEST_POWER : 0; // D-pad LEFT  = back-left
+
+        leftFrontDrive.setPower(leftFrontPower);
+        rightFrontDrive.setPower(rightFrontPower);
+        leftBackDrive.setPower(leftBackPower);
+        rightBackDrive.setPower(rightBackPower);
+        targetHeading = getHeading();
+    }
+
     void launch() {
         // Both launchers run at LAUNCHER_SCALE (75%) of max, never higher.
         // Big launcher: R1 or Triangle. Small launcher: L1 or Square.
@@ -327,13 +411,13 @@ public class penelopemogszipties extends OpMode {
     }
 
     void pin() {
-        // Rising edge of A (Cross): swing the pin 90 degrees left and start the timer.
-        if (gamepad1.a && !lastA && !pinOut) {
+        // Press CIRCLE: swing the pin 90 degrees left and start the timer.
+        if (gamepad1.circle && !lastCircle && !pinOut) {
             pinServo.setPosition(PIN_LEFT);
             pinTimer.reset();
             pinOut = true;
         }
-        lastA = gamepad1.a;
+        lastCircle = gamepad1.circle;
 
         // After 1.5 seconds, bring it back home.
         if (pinOut && pinTimer.seconds() >= PIN_HOLD_SECONDS) {
