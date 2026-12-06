@@ -45,8 +45,8 @@ public class BioBuzzAutoSimple extends OpMode {
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime shootTimer = new ElapsedTime();
 
-    private enum AutoState { MOVE, SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE }
-    private AutoState autoState = AutoState.MOVE;
+    private enum AutoState  {SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE } //took out move
+    private AutoState autoState = AutoState.SPIN_UP;
 
     private enum Direction { LEFT, RIGHT, FORWARD, BACKWARD }
     private enum Alliance { RED, BLUE }
@@ -116,7 +116,7 @@ public class BioBuzzAutoSimple extends OpMode {
     @Override
     public void loop() {
         switch (autoState) {
-            case MOVE:
+            /*case MOVE:
                 // Move based on selected alliance (RED = Strafe Left, BLUE = Strafe Right)
                 if (alliance == Alliance.RED && timer.seconds()<moveTime) {
                     //move(Direction.LEFT);
@@ -131,15 +131,15 @@ public class BioBuzzAutoSimple extends OpMode {
                    // move(Direction.BACKWARD);
                     autoState = AutoState.SPIN_UP;
                 }
-                /*if (timer.seconds() >= moveTime+2) {
+                if (timer.seconds() >= moveTime+2) {
                     move(Direction.BACKWARD);
 
                 }
                 if (timer.seconds() >= moveTime+5) {
                     mecanum_drivetrain(0, 0, 0); // Stop robot drivetrain
                     autoState = AutoState.DONE;
-                }*/
-                break;
+                }
+                break;*/
 
             case SPIN_UP:
                 /*if (timer.seconds()<= moveTime) {
