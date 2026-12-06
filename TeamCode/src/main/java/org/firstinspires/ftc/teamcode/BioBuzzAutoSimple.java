@@ -110,7 +110,7 @@ public class BioBuzzAutoSimple extends OpMode {
     @Override
     public void start() {
         timer.reset();
-        autoState = AutoState.MOVE;
+        autoState = AutoState.SPIN_UP;
     }
 
     @Override
@@ -126,7 +126,7 @@ public class BioBuzzAutoSimple extends OpMode {
                     move(Direction.LEFT);
                 }
 
-                if (timer.seconds() >= moveTime) {
+                if (timer.seconds() >= moveTime+0.1) {
                     mecanum_drivetrain(0, 0, 0); // Stop robot drivetrain
                    // move(Direction.BACKWARD);
                     autoState = AutoState.SPIN_UP;
@@ -172,20 +172,20 @@ public class BioBuzzAutoSimple extends OpMode {
                 } else {
                     move(Direction.RIGHT);
                 }
-                if (shootTimer.seconds() >= moveTime-0.67) {//changed from 0.3
+                if (shootTimer.seconds() >= moveTime-0.3) {//changed from 0.3 // second time changed back to 0.3
                     timer.reset();
                     autoState = AutoState.PARK;
                 }
                 break;
             case PARK:
                 move(Direction.FORWARD);
-                if (shootTimer.seconds() >= moveTime- 0.25) { // might need to play around with this because the movetime to park is different
+               //if (shootTimer.seconds() >= moveTime- 0.25) { // might need to play around with this because the movetime to park is different
                     timer.reset();
-                    move(Direction.LEFT);
+                    move(Direction.FORWARD);
                     if (shootTimer.seconds() >= moveTime-1.5) {
                         autoState = AutoState.DONE;
                     }
-                }
+                //}
                 break;
 
             case DONE:
