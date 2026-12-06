@@ -32,7 +32,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
@@ -80,7 +79,6 @@ public class penelopemogszipties extends OpMode {
     public final double INTAKE_SPEED = 0.100;
     public final double OUTTAKE_SPEED = 0.40;
     public final double LAUNCHER_SCALE = 0.47; // both launchers always run at this fraction of max
-    public final double LAUNCHER_READY_FRACTION = 0.95;
 
     double bigLauncherMaxVelocity;
     double smallLauncherMaxVelocity;
@@ -88,20 +86,32 @@ public class penelopemogszipties extends OpMode {
     double smallLauncherTarget;
 
     /*
-     * pinServo: press CIRCLE and it swings 90 degrees left, then returns after 1.5 seconds.
+     * pinServo: press CIRCLE once  -> swings 90 degrees left and STAYS there.
+     *           press CIRCLE again -> goes back home and STAYS there.  (toggle, no timer)
      * On a standard 180-degree servo, 90 degrees = 0.5 of the 0-1 position range.
      * If your servo has a 300-degree range (e.g. goBILDA default), 90 degrees is about 0.3.
      * If it swings right instead of left, change PIN_LEFT to PIN_HOME + 0.5 (i.e. 1.0).
      */
-    public final double PIN_HOME = 0.5;
+    // Swing made bigger (Dec 2026): HOME raised from 0.5 to 0.65. PIN_LEFT is already 0.0, which is
+    // the lowest a servo can go (positions are 0.0 to 1.0). Raise PIN_HOME more for a bigger swing.
+    public final double PIN_HOME = 0.65;
     public final double PIN_LEFT = 0.0;
-    public final double PIN_HOLD_SECONDS = 1.5;
-
-    ElapsedTime pinTimer = new ElapsedTime();
     boolean pinOut = false;
     boolean lastCircle = false;
 
     /*
+     * ============================ PS5 CONTROLLER MAP (gamepad1) ============================
+     *   LEFT STICK  up/down    = drive forward / back
+     *   LEFT STICK  left/right = turn in place
+     *   RIGHT STICK left/right = strafe (slide sideways)
+     *   R2 (right trigger)     = intake IN
+     *   L2 (left trigger)      = intake OUT
+     *   SQUARE or L1 (hold)    = small launcher spins (nothing else)
+     *   CIRCLE (press)         = pin servo: toggle between down and up
+     *   D-PAD (hold)           = motor test, one wheel at a time
+     *   CROSS, TRIANGLE, R1, L3, R3 = nothing
+     * =========================================================================================
+     *
      * ======================== DRIVING SETTINGS (PS5 controller, gamepad1) ========================
      *
      *   LEFT STICK  up/down    = drive FORWARD / BACKWARD (straight only)
@@ -109,15 +119,12 @@ public class penelopemogszipties extends OpMode {
      *   RIGHT STICK left/right = STRAFE (slide sideways) left / right. Up/down on it does nothing.
      *   Clicking the sticks (L3 / R3) does nothing.
      *
+     *   ONE MOVE AT A TIME: whichever stick direction you push the MOST wins, and the others are
+     *   ignored. So the robot only ever goes straight, turns in place, or slides sideways -
+     *   never diagonal, never curving.
+     *
      * STICK_DEADZONE: stick values smaller than this are ignored, so a stick that doesn't sit
      *                 perfectly at 0 won't make the robot creep.
-     *
-     * HEADING_HOLD:   when you are NOT turning, the robot uses the gyro (IMU) to keep facing the
-     *                 same way. This is what stops the robot drifting/curving when you strafe or
-     *                 drive straight.
-     *                 >>> If the robot slowly SPINS by itself when you strafe or drive, change
-     *                 >>> HEADING_HOLD_SIGN from 1.0 to -1.0. If that still doesn't fix it,
-     *                 >>> set HEADING_HOLD to false.
      *
      * MOTOR TEST:     hold a D-PAD button to spin ONE wheel forward slowly, so you can check
      *                 each motor is plugged in / named right and spins the right way:
@@ -129,13 +136,22 @@ public class penelopemogszipties extends OpMode {
      * =============================================================================================
      */
     public final double STICK_DEADZONE = 0.08;
-    public final boolean HEADING_HOLD = true;
-    public final double HEADING_HOLD_SIGN = 1.0;
-    public final double HEADING_HOLD_GAIN = 0.02;   // how hard it corrects (power per degree off)
-    public final double HEADING_HOLD_MAX = 0.3;     // max correction power
     public final double MOTOR_TEST_POWER = 0.3;
 
-    double targetHeading = 0;
+    /*
+     * SMOOTHNESS SETTINGS
+     *   DRIVE_SPEED / TURN_SPEED / STRAFE_SPEED = top speed for each move (1.0 = full power).
+     *   RAMP_PER_SECOND = how fast wheel power can change. 3.0 means 0 -> full power takes
+     *                     1/3 of a second, so starts and stops are smooth instead of jerky.
+     *                     Bigger = snappier, smaller = smoother.
+     *   Sticks are also "curved": small pushes = very slow and precise, full push = top speed.
+     */
+    public final double DRIVE_SPEED = 1.0;
+    public final double TURN_SPEED = 0.6;
+    public final double STRAFE_SPEED = 0.8;
+    public final double RAMP_PER_SECOND = 3.0;
+
+    com.qualcomm.robotcore.util.ElapsedTime rampTimer = new com.qualcomm.robotcore.util.ElapsedTime();
 
 
 
@@ -169,7 +185,9 @@ public class penelopemogszipties extends OpMode {
         leftBackDrive = hardwareMap.get(DcMotor.class, "backLeftMotor");//CH 2
         rightBackDrive = hardwareMap.get(DcMotor.class, "backRightMotor"); //CH 3
         intake = hardwareMap.get(DcMotor.class, "intake");//EH 0
-        bigLauncher = hardwareMap.get(DcMotorEx.class, "bigLauncher"); //CH 1
+        // BIG LAUNCHER IS NOT IN USE right now (not in the config). tryGet returns null instead of
+        // crashing, and every bigLauncher line below checks "!= null" first.
+        bigLauncher = hardwareMap.tryGet(DcMotorEx.class, "bigLauncher");
         smallLauncher = hardwareMap.get(DcMotorEx.class, "smallLauncher"); //CH 1
         pinServo = hardwareMap.get(Servo.class, "pinServo"); //CH 0
 
@@ -186,10 +204,12 @@ public class penelopemogszipties extends OpMode {
          * Note: The settings here assume direct drive on left and right wheels. Gear
          * Reduction or 90 Deg drives may require direction flips
          */
-        leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
-        rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
-        leftBackDrive.setDirection(DcMotor.Direction.REVERSE);
-        rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
+        // ALL FOUR FLIPPED (Dec 2026): stick forward was driving the robot backward.
+        // !!! If you change these, change the SAME lines in penelopeautonomous.java too.
+        leftFrontDrive.setDirection(DcMotor.Direction.FORWARD);
+        rightFrontDrive.setDirection(DcMotor.Direction.REVERSE);
+        leftBackDrive.setDirection(DcMotor.Direction.FORWARD);
+        rightBackDrive.setDirection(DcMotor.Direction.REVERSE);
 
         /*
          * Setting zeroPowerBehavior to BRAKE enables a "brake mode". This causes the motor to
@@ -210,21 +230,26 @@ public class penelopemogszipties extends OpMode {
          * through any wiring.
          */
 
-        bigLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        if (bigLauncher != null) {
+            bigLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            bigLauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+            bigLauncherMaxVelocity = bigLauncher.getMotorType().getAchieveableMaxTicksPerSecond();
+        }
 
-        bigLauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+        // SMALL LAUNCHER DIRECTION: swapped back to FORWARD (Dec 2026) after testing REVERSE.
+        // If it's ever wrong again, change FORWARD to REVERSE here.
+        smallLauncher.setDirection(DcMotor.Direction.FORWARD);
 
         smallLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         smallLauncher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
 
-        bigLauncherMaxVelocity = bigLauncher.getMotorType().getAchieveableMaxTicksPerSecond();
         smallLauncherMaxVelocity = smallLauncher.getMotorType().getAchieveableMaxTicksPerSecond();
 
         /*
-         * Put the pin servo in its home position.
+         * PIN SERVO: we do NOT move it here on purpose. It stays exactly where it is (unpowered)
+         * until you press CIRCLE the first time. First press -> PIN_LEFT, next press -> PIN_HOME.
          */
-        pinServo.setPosition(PIN_HOME);
 
         /*
          * Tell the driver that initialization is complete.
@@ -244,6 +269,7 @@ public class penelopemogszipties extends OpMode {
      */
     @Override
     public void start() {
+        rampTimer.reset();
     }
 
     /*
@@ -259,30 +285,20 @@ public class penelopemogszipties extends OpMode {
             motorTest();
         } else {
             // Read the sticks. Pushing a stick UP gives a negative number, so we flip it.
-            double forward = deadzone(-gamepad1.left_stick_y); // LEFT stick up/down    = forward/back
-            double turn    = deadzone(gamepad1.left_stick_x);  // LEFT stick left/right = turn
-            double strafe  = deadzone(gamepad1.right_stick_x); // RIGHT stick left/right = strafe
+            double forward = curve(deadzone(-gamepad1.left_stick_y)); // LEFT stick up/down    = forward/back
+            double turn    = curve(deadzone(gamepad1.left_stick_x));  // LEFT stick left/right = turn
+            double strafe  = curve(deadzone(gamepad1.right_stick_x)); // RIGHT stick left/right = strafe
 
-            // LEFT stick does ONE thing at a time: whichever way you push it more wins.
-            // So turning never also drives forward, and driving never also turns.
-            if (Math.abs(turn) > Math.abs(forward)) {
-                forward = 0;   // turning only
-            } else {
-                turn = 0;      // driving only
-            }
+            // ONE MOVE AT A TIME: keep only the biggest input, zero the other two.
+            // -> no diagonals, no curving.
+            double biggest = Math.max(Math.abs(forward), Math.max(Math.abs(turn), Math.abs(strafe)));
+            if (Math.abs(forward) < biggest) forward = 0;
+            if (Math.abs(turn) < biggest) turn = 0;
+            if (Math.abs(strafe) < biggest) strafe = 0;
+            if (forward != 0) { turn = 0; strafe = 0; }   // exact tie: forward wins
+            else if (turn != 0) { strafe = 0; }           // exact tie: turn beats strafe
 
-            // HEADING HOLD: when not turning, use the gyro to keep the robot pointed straight.
-            if (turn != 0 || !HEADING_HOLD) {
-                targetHeading = getHeading();        // remember where we're facing now
-            } else if (forward != 0 || strafe != 0) {
-                double error = angleWrap(getHeading() - targetHeading);
-                turn = HEADING_HOLD_SIGN * error * HEADING_HOLD_GAIN;
-                turn = Math.max(-HEADING_HOLD_MAX, Math.min(HEADING_HOLD_MAX, turn));
-            } else {
-                targetHeading = getHeading();        // sitting still: nothing to hold
-            }
-
-            mecanumDrive(forward, strafe, turn);
+            mecanumDrive(forward * DRIVE_SPEED, strafe * STRAFE_SPEED, turn * TURN_SPEED);
         }
         // ============================ END DRIVING ============================
 
@@ -323,7 +339,6 @@ public class penelopemogszipties extends OpMode {
         telemetry.addData("Wheels", "LF %.2f  RF %.2f  LB %.2f  RB %.2f",
                 leftFrontPower, rightFrontPower, leftBackPower, rightBackPower);
         telemetry.addData("Triggers", "left (%.2f), right (%.2f)", gamepad1.left_trigger, gamepad1.right_trigger);
-        telemetry.addData("Big Launcher", "target %.0f, actual %.0f, max %.0f", bigLauncherTarget, bigLauncher.getVelocity(), bigLauncherMaxVelocity);
         telemetry.addData("Small Launcher", "target %.0f, actual %.0f, max %.0f", smallLauncherTarget, smallLauncher.getVelocity(), smallLauncherMaxVelocity);
         telemetry.addData("Pin Servo", pinOut ? "LEFT" : "HOME");
         telemetry.addData("Heading", "%.1f", getHeading());
@@ -336,11 +351,25 @@ public class penelopemogszipties extends OpMode {
     public void stop() {
     }
 
+    /*
+     * MECANUM WHEEL MATH - what each wheel does for each move:
+     *   FORWARD: all 4 wheels forward.
+     *   TURN:    LEFT side (LF, LB) one way, RIGHT side (RF, RB) the other way -> spins in place.
+     *   STRAFE:  LF + RB forward, RF + LB backward (or the reverse) -> slides sideways.
+     */
     void mecanumDrive(double forward, double strafe, double rotate) {
-        leftFrontPower = forward + strafe + rotate;
-        rightFrontPower = forward - strafe - rotate;
-        leftBackPower = forward - strafe + rotate;
-        rightBackPower = forward + strafe - rotate;
+        double lf = forward + strafe + rotate;
+        double rf = forward - strafe - rotate;
+        double lb = forward - strafe + rotate;
+        double rb = forward + strafe - rotate;
+
+        // RAMP: each wheel's power can only change a little per loop -> smooth starts/stops.
+        double maxStep = RAMP_PER_SECOND * rampTimer.seconds();
+        rampTimer.reset();
+        leftFrontPower  = ramp(leftFrontPower,  lf, maxStep);
+        rightFrontPower = ramp(rightFrontPower, rf, maxStep);
+        leftBackPower   = ramp(leftBackPower,   lb, maxStep);
+        rightBackPower  = ramp(rightBackPower,  rb, maxStep);
 
         double max = Math.max(Math.abs(leftFrontPower), Math.abs(rightFrontPower));
         max = Math.max(max, Math.abs(leftBackPower));
@@ -362,16 +391,21 @@ public class penelopemogszipties extends OpMode {
         rightBackDrive.setPower(rightBackPower);
     }
 
+    // Move "current" toward "target" by at most maxStep.
+    double ramp(double current, double target, double maxStep) {
+        if (target > current + maxStep) return current + maxStep;
+        if (target < current - maxStep) return current - maxStep;
+        return target;
+    }
+
+    // Stick curve: square the value (keeping its sign). Half push = quarter speed -> fine control.
+    double curve(double value) {
+        return Math.signum(value) * value * value;
+    }
+
     // Ignore tiny stick movements so the robot doesn't creep.
     double deadzone(double value) {
         return Math.abs(value) < STICK_DEADZONE ? 0 : value;
-    }
-
-    // Keeps an angle between -180 and 180 degrees.
-    double angleWrap(double degrees) {
-        while (degrees > 180) degrees -= 360;
-        while (degrees < -180) degrees += 360;
-        return degrees;
     }
 
     // MOTOR TEST: hold a D-pad button to spin ONE wheel forward slowly.
@@ -385,45 +419,36 @@ public class penelopemogszipties extends OpMode {
         rightFrontDrive.setPower(rightFrontPower);
         leftBackDrive.setPower(leftBackPower);
         rightBackDrive.setPower(rightBackPower);
-        targetHeading = getHeading();
     }
 
     void launch() {
-        // Both launchers run at LAUNCHER_SCALE (75%) of max, never higher.
-        // Big launcher: R1 or Triangle. Small launcher: L1 or Square.
-        bigLauncherTarget = (gamepad1.y || gamepad1.right_bumper)
-                ? bigLauncherMaxVelocity * LAUNCHER_SCALE : 0;
-        smallLauncherTarget = (gamepad1.x || gamepad1.left_bumper)
+        // ======================= LAUNCHER (PS5 buttons) =======================
+        //   Hold SQUARE (or L1) = SMALL launcher spins. That's ALL it does now -
+        //                         it no longer turns the intake on by itself.
+        //   Intake is ONLY the triggers: R2 = intake in, L2 = intake out.
+        //   BIG launcher: not plugged in / not configured, so nothing runs it.
+        //                 (To bring it back: add it to the config, then use TRIANGLE / R1 below.)
+        // Small launcher runs at LAUNCHER_SCALE (75%) of its max speed.
+        // ======================================================================
+        smallLauncherTarget = (gamepad1.square || gamepad1.left_bumper)
                 ? smallLauncherMaxVelocity * LAUNCHER_SCALE : 0;
-
-        // Velocity control only (no full-power spin-up bursts).
-        bigLauncher.setVelocity(bigLauncherTarget);
         smallLauncher.setVelocity(smallLauncherTarget);
 
-        boolean bigReady = bigLauncherTarget > 0
-                && Math.abs(bigLauncher.getVelocity()) > bigLauncherTarget * LAUNCHER_READY_FRACTION;
-        boolean smallReady = smallLauncherTarget > 0
-                && Math.abs(smallLauncher.getVelocity()) > smallLauncherTarget * LAUNCHER_READY_FRACTION;
-
-        if (bigReady || smallReady) {
-            intakePower += 0.5;
+        if (bigLauncher != null) {
+            bigLauncherTarget = (gamepad1.triangle || gamepad1.right_bumper)
+                    ? bigLauncherMaxVelocity * LAUNCHER_SCALE : 0;
+            bigLauncher.setVelocity(bigLauncherTarget);
         }
     }
 
     void pin() {
-        // Press CIRCLE: swing the pin 90 degrees left and start the timer.
-        if (gamepad1.circle && !lastCircle && !pinOut) {
-            pinServo.setPosition(PIN_LEFT);
-            pinTimer.reset();
-            pinOut = true;
+        // Each NEW press of CIRCLE flips the pin: home -> left, left -> home.
+        // (holding the button down only counts as one press)
+        if (gamepad1.circle && !lastCircle) {
+            pinOut = !pinOut;
+            pinServo.setPosition(pinOut ? PIN_LEFT : PIN_HOME);
         }
         lastCircle = gamepad1.circle;
-
-        // After 1.5 seconds, bring it back home.
-        if (pinOut && pinTimer.seconds() >= PIN_HOLD_SECONDS) {
-            pinServo.setPosition(PIN_HOME);
-            pinOut = false;
-        }
     }
 
     double getHeading() {
