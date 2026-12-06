@@ -45,7 +45,7 @@ public class BioBuzzAutoSimple extends OpMode {
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime shootTimer = new ElapsedTime();
 
-    private enum AutoState  {SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE } //took out move
+    private enum AutoState  { SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE } //took out move
     private AutoState autoState = AutoState.SPIN_UP;
 
     private enum Direction { LEFT, RIGHT, FORWARD, BACKWARD }
@@ -139,8 +139,8 @@ public class BioBuzzAutoSimple extends OpMode {
                     mecanum_drivetrain(0, 0, 0); // Stop robot drivetrain
                     autoState = AutoState.DONE;
                 }
-                break;*/
-
+                break;
+*/
             case SPIN_UP:
                 /*if (timer.seconds()<= moveTime) {
                     move(Direction.FORWARD);
@@ -184,14 +184,14 @@ public class BioBuzzAutoSimple extends OpMode {
                     move(Direction.FORWARD);
                 } else {
                     move(Direction.RIGHT);
-               //if (shootTimer.seconds() >= moveTime- 0.25) { // might need to play around with this because the movetime to park is different
-                //move(Direction.FORWARD);
-                if (shootTimer.seconds() >= moveTime-1.5) {
-                    autoState = AutoState.DONE;
+                    //if (shootTimer.seconds() >= moveTime- 0.25) { // might need to play around with this because the movetime to park is different
+                    //move(Direction.FORWARD);
+                    if (shootTimer.seconds() >= moveTime - 1.5) {
+                        autoState = AutoState.DONE;
                     }
-                //}
-                break;
-
+                    //}
+                    break;
+                }
             case DONE:
                 mecanum_drivetrain(0, 0, 0);
                 /*launcher.setVelocity(STOP_SPEED);
