@@ -21,8 +21,8 @@ public class BioBuzzAutoSimple extends OpMode {
     final double STOP_SPEED = 0.0;
     final double FULL_SPEED = 1.0;
 
-    final double LAUNCHER_TARGET_VELOCITY = 1300;
-    final double LAUNCHER_MIN_VELOCITY = 1250;
+    final double LAUNCHER_TARGET_VELOCITY = 1320;//was 1300
+    final double LAUNCHER_MIN_VELOCITY = 1280;//was 1250
 
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
@@ -174,16 +174,20 @@ public class BioBuzzAutoSimple extends OpMode {
                 }
                 if (shootTimer.seconds() >= moveTime-0.3) {//changed from 0.3 // second time changed back to 0.3
                     timer.reset();
+                   // move(Direction.FORWARD);
                     autoState = AutoState.PARK;
                 }
                 break;
             case PARK:
-                move(Direction.FORWARD);
-               //if (shootTimer.seconds() >= moveTime- 0.25) { // might need to play around with this because the movetime to park is different
-                    timer.reset();
+                telemetry.addData("Got to Park", "got to park");
+                if (alliance == Alliance.RED) {
                     move(Direction.FORWARD);
-                    if (shootTimer.seconds() >= moveTime-1.5) {
-                        autoState = AutoState.DONE;
+                } else {
+                    move(Direction.RIGHT);
+               //if (shootTimer.seconds() >= moveTime- 0.25) { // might need to play around with this because the movetime to park is different
+                //move(Direction.FORWARD);
+                if (shootTimer.seconds() >= moveTime-1.5) {
+                    autoState = AutoState.DONE;
                     }
                 //}
                 break;
