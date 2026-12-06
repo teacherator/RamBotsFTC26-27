@@ -142,9 +142,9 @@ public class BioBuzzAutoSimple extends OpMode {
                 break;
 
             case SPIN_UP:
-                if (timer.seconds()<= moveTime+ 0.2) {
+                /*if (timer.seconds()<= moveTime) {
                     move(Direction.FORWARD);
-                }
+                }*/
                 launcherSmall.setVelocity(LAUNCHER_TARGET_VELOCITY);
                 if (launcherSmall.getVelocity() >= LAUNCHER_MIN_VELOCITY) {
                     shootTimer.reset();
@@ -156,7 +156,7 @@ public class BioBuzzAutoSimple extends OpMode {
                 //leftFeeder.setPower(FULL_SPEED);
                 //rightFeeder.setPower(FULL_SPEED);
                 intake.setPower(.75);
-                if (shootTimer.seconds() >= FEED_TIME_SECONDS + 2.2) {
+                if (shootTimer.seconds() >= FEED_TIME_SECONDS + 2.0) {
                     //leftFeeder.setPower(STOP_SPEED);
                     //rightFeeder.setPower(STOP_SPEED);
                     intake.setPower(STOP_SPEED);
@@ -172,19 +172,19 @@ public class BioBuzzAutoSimple extends OpMode {
                 } else {
                     move(Direction.RIGHT);
                 }
-                if (shootTimer.seconds() >= moveTime-0.3) {
+                if (shootTimer.seconds() >= moveTime-0.67) {//changed from 0.3
                     timer.reset();
                     autoState = AutoState.PARK;
                 }
                 break;
             case PARK:
-                if (alliance == Alliance.RED) {
-                    move(Direction.BACKWARD);
-                } else {
-                    move(Direction.FORWARD);
-                }
-                if (shootTimer.seconds() >= moveTime- 0.5) { // might need to play around with this because the movetime to park is different
-                    autoState = AutoState.DONE;
+                move(Direction.FORWARD);
+                if (shootTimer.seconds() >= moveTime- 0.25) { // might need to play around with this because the movetime to park is different
+                    timer.reset();
+                    move(Direction.LEFT);
+                    if (shootTimer.seconds() >= moveTime-1.5) {
+                        autoState = AutoState.DONE;
+                    }
                 }
                 break;
 
