@@ -206,35 +206,22 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             return;
         }
 
-        // ========================================================
-        // AUTONOMOUS ROUTE
-        // Stop the route if a turn fails or autonomous is stopped.
-        // ========================================================
+   
+     // ========================================================
+// SINGLE BALL NAVIGATION TEST
+// ========================================================
 
-        if (!navigateToPoint(BALL_1_X, BALL_1_Y, "Ball 1")) {
-            stopDrive();
-            return;
-        }
+if (!navigateToPoint(6, 0, "Test Point")) {
+    stopDrive();
+    return;
+}
 
-        if (!navigateToPoint(BALL_2_X, BALL_2_Y, "Ball 2")) {
-            stopDrive();
-            return;
-        }
+stopDrive();
 
-        if (!navigateToPoint(BALL_3_X, BALL_3_Y, "Ball 3")) {
-            stopDrive();
-            return;
-        }
+telemetry.addLine("NAVIGATION TEST COMPLETE!");
+telemetry.update();
 
-        if (!navigateToPoint(HOOP_X, HOOP_Y, "Hoop")) {
-            stopDrive();
-            return;
-        }
-
-        if (!navigateToPoint(PARKING_X, PARKING_Y, "Parking")) {
-            stopDrive();
-            return;
-        }
+sleep(3000);
 
         // ========================================================
         // FINISHED
@@ -533,7 +520,7 @@ private boolean validateMovementPlan(
             }
 
             // DRIVE POWER
-            double drivePower = 0.6;
+            double drivePower = 0.2;
 
             leftFrontDrive.setPower(drivePower);
             rightFrontDrive.setPower(drivePower);
