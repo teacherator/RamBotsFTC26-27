@@ -33,7 +33,7 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
     // TEMPORARY VALUE.
     // We will calibrate this when you have the robot.
-    private static final double TICKS_PER_INCH = 100.0;
+    private static final double TICKS_PER_INCH = 42.8;
 
     // ============================================================
     // PRESET ROBOT STARTING POSITION
