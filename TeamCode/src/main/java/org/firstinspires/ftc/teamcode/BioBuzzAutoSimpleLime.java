@@ -2,6 +2,8 @@ package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -22,6 +24,12 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     final double LAUNCHER_TARGET_VELOCITY = 1305;
     final double LAUNCHER_MIN_VELOCITY = 1265;
 
+    final double ALIGN_KP = 0.02;
+    final double ALIGN_DEADBAND_DEG = 1.0;
+    final double ALIGN_MAX_TURN = 0.4;
+    final double ALIGN_TIMEOUT_SECONDS = 5.0;
+
+    private Limelight3A limelight = null;
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
     public DcMotor frontLeftMotor;
@@ -40,8 +48,8 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime shootTimer = new ElapsedTime();
 
-    private enum AutoState { SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE }
-    private AutoState autoState = AutoState.SPIN_UP;
+    private enum AutoState { ALIGN, SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE }
+    private AutoState autoState = AutoState.ALIGN;
 
     private enum Direction { LEFT, RIGHT, FORWARD, BACKWARD }
     private enum Alliance { RED, BLUE }
@@ -57,6 +65,11 @@ public class BioBuzzAutoSimpleLime extends OpMode {
         backLeftMotor = hardwareMap.get(DcMotor.class, "backLeftMotor");
         backRightMotor = hardwareMap.get(DcMotor.class, "backRightMotor");
         intake = hardwareMap.get(DcMotor.class, "intake");
+
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        limelight.setPollRateHz(100);
+        limelight.pipelineSwitch(0);
+        limelight.start();
 
         frontLeftMotor.setDirection(DcMotor.Direction.REVERSE);
         frontRightMotor.setDirection(DcMotor.Direction.FORWARD);
@@ -90,12 +103,36 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     @Override
     public void start() {
         timer.reset();
-        autoState = AutoState.SPIN_UP;
+        autoState = AutoState.ALIGN;
     }
 
     @Override
     public void loop() {
         switch (autoState) {
+            case ALIGN:
+                LLResult llResult = limelight.getLatestResult();
+                if (llResult != null && llResult.isValid()) {
+                    double tx = llResult.getTx();
+                    telemetry.addData("Align tx", "%.2f", tx);
+
+                    if (Math.abs(tx) <= ALIGN_DEADBAND_DEG) {
+                        mecanum_drivetrain(0, 0, 0);
+                        autoState = AutoState.SPIN_UP;
+                    } else {
+                        double turn = Math.max(-ALIGN_MAX_TURN, Math.min(ALIGN_MAX_TURN, -tx * ALIGN_KP));
+                        mecanum_drivetrain(0, 0, turn);
+                    }
+                } else {
+                    mecanum_drivetrain(0, 0, 0);
+                    telemetry.addData("Align", "No target found");
+                }
+
+                if (timer.seconds() >= ALIGN_TIMEOUT_SECONDS) {
+                    mecanum_drivetrain(0, 0, 0);
+                    autoState = AutoState.SPIN_UP;
+                }
+                break;
+
             case SPIN_UP:
                 launcherSmall.setVelocity(LAUNCHER_TARGET_VELOCITY);
                 if (launcherSmall.getVelocity() >= LAUNCHER_MIN_VELOCITY) {
@@ -142,6 +179,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
 
             case DONE:
                 mecanum_drivetrain(0, 0, 0);
+                limelight.stop();
                 break;
         }
 
