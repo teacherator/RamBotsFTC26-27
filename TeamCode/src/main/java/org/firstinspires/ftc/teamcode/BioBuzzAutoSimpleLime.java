@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 /*
-Description: Autonomous OpMode for the Decode season.
+Description: Autonomous OpMode for the BioBuzz season.
 Strafes based on selected alliance, spins up the launcher, feeds game elements, and stops.
  */
 
