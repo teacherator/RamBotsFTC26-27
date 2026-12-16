@@ -33,7 +33,7 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
     // TEMPORARY VALUE.
     // We will calibrate this when you have the robot.
-    private static final double TICKS_PER_INCH = 100.0;
+    private static final double TICKS_PER_INCH = 42.8;
 
     // ============================================================
     // PRESET ROBOT STARTING POSITION
@@ -206,35 +206,22 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             return;
         }
 
-        // ========================================================
-        // AUTONOMOUS ROUTE
-        // Stop the route if a turn fails or autonomous is stopped.
-        // ========================================================
+   
+     // ========================================================
+// SINGLE BALL NAVIGATION TEST
+// ========================================================
 
-        if (!navigateToPoint(BALL_1_X, BALL_1_Y, "Ball 1")) {
-            stopDrive();
-            return;
-        }
+if (!navigateToPoint(6, 0, "Test Point")) {
+    stopDrive();
+    return;
+}
 
-        if (!navigateToPoint(BALL_2_X, BALL_2_Y, "Ball 2")) {
-            stopDrive();
-            return;
-        }
+stopDrive();
 
-        if (!navigateToPoint(BALL_3_X, BALL_3_Y, "Ball 3")) {
-            stopDrive();
-            return;
-        }
+telemetry.addLine("NAVIGATION TEST COMPLETE!");
+telemetry.update();
 
-        if (!navigateToPoint(HOOP_X, HOOP_Y, "Hoop")) {
-            stopDrive();
-            return;
-        }
-
-        if (!navigateToPoint(PARKING_X, PARKING_Y, "Parking")) {
-            stopDrive();
-            return;
-        }
+sleep(3000);
 
         // ========================================================
         // FINISHED
@@ -263,6 +250,7 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             double targetY,
             String name
     ) {
+       
         // Ask the math file to calculate the route.
         BioBuzzNavigationMath.MovementPlan plan =
                 BioBuzzNavigationMath.createMovementPlan(
@@ -272,7 +260,14 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
                         targetX,
                         targetY
                 );
-
+// Make sure the calculator produced a valid movement plan.
+if (!validateMovementPlan(plan)) {
+    stopDrive();
+    telemetry.addLine("ERROR: Invalid movement plan!");
+    telemetry.addLine("Navigation aborted.");
+    telemetry.update();
+    return false;
+}
         // Display the calculated route.
         telemetry.addLine("");
         telemetry.addLine("======================");
@@ -310,10 +305,15 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
                     }
                     break;
 
-                case DRIVE_FORWARD:
-                    // Actually drive using the motor encoders.
-                    driveForward(action.value);
-                    break;
+              case DRIVE_FORWARD:
+    // Actually drive using the motor encoders.
+    if (!driveForward(action.value)) {
+        stopDrive();
+        telemetry.addLine("ROUTE STOPPED: Drive failed.");
+        telemetry.update();
+        return false;
+    }
+    break;
 
                 case STOP:
                     // Stop all four drive motors.
@@ -344,7 +344,63 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         sleep(500);
         return opModeIsActive();
     }
+// ============================================================
+// VALIDATE MOVEMENT PLAN
+// ============================================================
 
+private boolean validateMovementPlan(
+        BioBuzzNavigationMath.MovementPlan plan) {
+
+    if (plan == null) {
+        return false;
+    }
+
+    // Check that all coordinates and measurements are valid.
+    if (Double.isNaN(plan.startX) || Double.isInfinite(plan.startX)
+            || Double.isNaN(plan.startY) || Double.isInfinite(plan.startY)
+            || Double.isNaN(plan.startHeading) || Double.isInfinite(plan.startHeading)
+            || Double.isNaN(plan.targetX) || Double.isInfinite(plan.targetX)
+            || Double.isNaN(plan.targetY) || Double.isInfinite(plan.targetY)
+            || Double.isNaN(plan.targetAngle) || Double.isInfinite(plan.targetAngle)
+            || Double.isNaN(plan.distance) || Double.isInfinite(plan.distance)) {
+        return false;
+    }
+
+    // Distance cannot be negative.
+    if (plan.distance < 0) {
+        return false;
+    }
+
+    // Heading must be between 0 and 360 degrees.
+    if (plan.targetAngle < 0 || plan.targetAngle >= 360) {
+        return false;
+    }
+
+    // Check that movement actions exist.
+    if (plan.actions == null || plan.actions.length != 3) {
+        return false;
+    }
+
+    // Check the order and contents of the actions.
+    if (plan.actions[0] == null
+            || plan.actions[0].type != BioBuzzNavigationMath.ActionType.TURN_TO_HEADING
+            || Math.abs(plan.actions[0].value - plan.targetAngle) > 0.001) {
+        return false;
+    }
+
+    if (plan.actions[1] == null
+            || plan.actions[1].type != BioBuzzNavigationMath.ActionType.DRIVE_FORWARD
+            || Math.abs(plan.actions[1].value - plan.distance) > 0.001) {
+        return false;
+    }
+
+    if (plan.actions[2] == null
+            || plan.actions[2].type != BioBuzzNavigationMath.ActionType.STOP) {
+        return false;
+    }
+
+    return true;
+}
     // ============================================================
     // GET CURRENT IMU HEADING
     // ============================================================
@@ -440,7 +496,7 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     // DRIVE FORWARD
     // ============================================================
 
-    private void driveForward(double distanceInches) {
+    private boolean driveForward(double distanceInches) {
         resetEncoders();
 
         telemetry.addLine("");
@@ -464,7 +520,7 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             }
 
             // DRIVE POWER
-            double drivePower = 0.6;
+            double drivePower = 0.2;
 
             leftFrontDrive.setPower(drivePower);
             rightFrontDrive.setPower(drivePower);
@@ -488,12 +544,18 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
         stopDrive();
 
-        // Report if the target distance was not reached.
-        if (!reachedTarget && opModeIsActive()) {
-            telemetry.addLine("WARNING: Drive timed out!");
-            telemetry.update();
-        }
-    }
+  // Check whether the robot actually reached the target.
+boolean success = reachedTarget && opModeIsActive();
+
+if (!success && opModeIsActive()) {
+    telemetry.addLine("WARNING: Drive timed out!");
+    telemetry.update();
+}
+
+stopDrive();
+return success;
+}
+    
 
 
     // ============================================================
