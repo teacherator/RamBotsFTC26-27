@@ -2,13 +2,20 @@ package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.telemetry;
+
+//import com.google.blocks.ftcrobotcontroller.runtime.Limelight3AAccess;
 import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
+
+
+
 
 /*
 Description: Autonomous OpMode for the BioBuzz season.
@@ -30,6 +37,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     final double ALIGN_TIMEOUT_SECONDS = 5.0;
 
     private Limelight3A limelight = null;
+    static final int TAGS = 0;
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
     public DcMotor frontLeftMotor;
@@ -103,6 +111,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     @Override
     public void start() {
         timer.reset();
+        limelight.pipelineSwitch(TAGS);
         autoState = AutoState.ALIGN;
     }
 
@@ -112,6 +121,10 @@ public class BioBuzzAutoSimpleLime extends OpMode {
             case ALIGN:
                 LLResult llResult = limelight.getLatestResult();
                 if (llResult != null && llResult.isValid()) {
+                    for (LLResultTypes.FiducialResult tag: llResult.getFiducialResults()) {
+                        telemetry.addData("Tag " + tag.getFiducialId(), "%f deg left/right",
+                                tag.getTargetXDegrees());
+                    }
                     double tx = llResult.getTx();
                     telemetry.addData("Align tx", "%.2f", tx);
 
@@ -129,7 +142,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
 
                 if (timer.seconds() >= ALIGN_TIMEOUT_SECONDS) {
                     mecanum_drivetrain(0, 0, 0);
-                    autoState = AutoState.SPIN_UP;
+                   // autoState = AutoState.SPIN_UP;
                 }
                 break;
 
