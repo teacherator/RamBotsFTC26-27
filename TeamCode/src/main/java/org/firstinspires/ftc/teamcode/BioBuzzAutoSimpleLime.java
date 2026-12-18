@@ -13,7 +13,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.ElapsedTime;
-
+import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 
 
@@ -183,6 +184,41 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                     LLResult r = limelight.getLatestResult();
                     tagStillVisible = r != null && r.isValid()
                             && !r.getFiducialResults().isEmpty();
+
+                    if (r != null && r.isValid())  {
+                        //ANGLE TO THE TARGET
+                        telemetry.addData ("tx (deg)", "%,2f", r.getTx());
+                        telemetry.addData ("ty (deg)", "%,2f", r.getTy());
+                    }
+
+
+                    // Robot position on the field (needs a field map set up in the Limelight UI)
+                    Pose3D botpose = r.getBotpose();
+                    if (botpose != null) {
+                        telemetry.addData("Botpose X (m)", "%.2f", botpose.getPosition().x);
+                        telemetry.addData("Botpose Y (m)", "%.2f", botpose.getPosition().y);
+                        telemetry.addData("Botpose Z (m)", "%.2f", botpose.getPosition().z);
+                        telemetry.addData("Botpose Yaw (deg)", "%.1f",
+                                botpose.getOrientation().getYaw(AngleUnit.DEGREES));
+                    }
+
+                    for (LLResultTypes.FiducialResult tag : r.getFiducialResults()) {
+                        tagStillVisible = true;
+
+                        // Tag position relative to the robot
+                        Pose3D toRobot = tag.getTargetPoseRobotSpace();
+                        telemetry.addData("Tag " + tag.getFiducialId(),
+                                "tx %.1f  ty %.1f", tag.getTargetXDegrees(), tag.getTargetYDegrees());
+                        telemetry.addData("Tag " + tag.getFiducialId() + " from robot (m)",
+                                "x %.2f  y %.2f  z %.2f",
+                                toRobot.getPosition().x,
+                                toRobot.getPosition().y,
+                                toRobot.getPosition().z);
+                    }
+                }
+
+                telemetry.addData("Tag still visible", tagStillVisible);
+
                     if (shotsFired >= MAX_SHOTS) {
                         autoState= AutoState.MOVE_BACK;
                     }
@@ -191,7 +227,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                         autoState = AutoState.GET_BALLS;
                     }
 
-                }
+
                 autoState = AutoState.MOVE_BACK;
                 break;
 
