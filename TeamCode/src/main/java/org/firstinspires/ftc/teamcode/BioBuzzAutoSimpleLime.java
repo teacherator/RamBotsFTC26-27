@@ -57,13 +57,21 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime shootTimer = new ElapsedTime();
 
-    private enum AutoState { ALIGN, SPIN_UP, SHOOT, MOVE_BACK, PARK, DONE }
+    private enum AutoState { ALIGN, SPIN_UP, SHOOT, DETECT_APRILTAG, GET_BALLS, CROSS_FIELD, MOVE_BACK, PARK, DONE }
     private AutoState autoState = AutoState.ALIGN;
 
     private enum Direction { LEFT, RIGHT, FORWARD, BACKWARD }
     private enum Alliance { RED, BLUE }
 
     private Alliance alliance = Alliance.RED;
+
+    private boolean tagStillVisible = false;
+    private int shotsFired = 0;
+
+    final int MAX_SHOTS = 2;
+    final double SETTLE_SECONDS = 0.25;
+    final double INTAKE_DRIVE_SECONDS = 2.0;   // tune
+    final double CROSS_FIELD_SECONDS = 1.5;    // tune
 
     @Override
     public void init() {
@@ -166,7 +174,50 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                     intake.setPower(STOP_SPEED);
                     launcherSmall.setVelocity(STOP_SPEED);
                     shootTimer.reset();
-                    autoState = AutoState.MOVE_BACK;
+                    autoState = AutoState.DETECT_APRILTAG;
+                }
+                break;
+
+            case DETECT_APRILTAG:
+                if (shootTimer.seconds() >= SETTLE_SECONDS) {
+                    LLResult r = limelight.getLatestResult();
+                    tagStillVisible = r != null && r.isValid()
+                            && !r.getFiducialResults().isEmpty();
+                    if (shotsFired >= MAX_SHOTS) {
+                        autoState= AutoState.MOVE_BACK;
+                    }
+                    else {
+                        shootTimer.reset();
+                        autoState = AutoState.GET_BALLS;
+                    }
+
+                }
+                autoState = AutoState.MOVE_BACK;
+                break;
+
+            case GET_BALLS:
+                intake.setPower (1.0);
+                move (Direction.FORWARD);
+                if (shootTimer.seconds() >= INTAKE_DRIVE_SECONDS){
+                    intake.setPower(STOP_SPEED);
+                    mecanum_drivetrain (0, 0, 0);
+                    shootTimer.reset();
+                    timer.reset();
+                    if (tagStillVisible) {
+                        autoState = AutoState.MOVE_BACK;
+                    } else {
+                        autoState = AutoState.CROSS_FIELD;
+                    }
+                }
+                break;
+
+            case CROSS_FIELD:
+                //flip LEFT?RIGHT if it goes the wrong way for your field
+                move (alliance == Alliance.RED ? Direction.LEFT : Direction.RIGHT);
+                if (shootTimer.seconds() >= CROSS_FIELD_SECONDS) {
+                    mecanum_drivetrain (0, 0, 0);
+                    timer.reset();
+                    autoState = AutoState.ALIGN;
                 }
                 break;
 
