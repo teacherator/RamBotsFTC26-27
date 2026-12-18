@@ -37,7 +37,8 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     final double ALIGN_TIMEOUT_SECONDS = 5.0;
 
     private Limelight3A limelight = null;
-    static final int TAGS = 0;
+    static final int REDTAGS = 0;
+    static final int BLUETAGS = 1;
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
     public DcMotor frontLeftMotor;
@@ -99,8 +100,10 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     public void init_loop() {
         if (gamepad1.square) {
             alliance = Alliance.RED;
+            limelight.pipelineSwitch(REDTAGS);
         } else if (gamepad1.circle) {
             alliance = Alliance.BLUE;
+            limelight.pipelineSwitch(BLUETAGS);
         }
 
         telemetry.addData("Press square", "for RED Alliance - move right");
@@ -111,7 +114,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     @Override
     public void start() {
         timer.reset();
-        limelight.pipelineSwitch(TAGS);
+
         autoState = AutoState.ALIGN;
     }
 
@@ -120,17 +123,20 @@ public class BioBuzzAutoSimpleLime extends OpMode {
         switch (autoState) {
             case ALIGN:
                 LLResult llResult = limelight.getLatestResult();
+                double tx;
                 if (llResult != null && llResult.isValid()) {
                     for (LLResultTypes.FiducialResult tag: llResult.getFiducialResults()) {
                         telemetry.addData("Tag " + tag.getFiducialId(), "%f deg left/right",
                                 tag.getTargetXDegrees());
                     }
-                    double tx = llResult.getTx();
+                    tx = llResult.getTx();
+
+
                     telemetry.addData("Align tx", "%.2f", tx);
 
                     if (Math.abs(tx) <= ALIGN_DEADBAND_DEG) {
                         mecanum_drivetrain(0, 0, 0);
-                        autoState = AutoState.SPIN_UP;
+                       // autoState = AutoState.SPIN_UP;
                     } else {
                         double turn = Math.max(-ALIGN_MAX_TURN, Math.min(ALIGN_MAX_TURN, -tx * ALIGN_KP));
                         mecanum_drivetrain(0, 0, turn);
