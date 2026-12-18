@@ -37,9 +37,23 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     final double ALIGN_MAX_TURN = 0.4;
     final double ALIGN_TIMEOUT_SECONDS = 5.0;
 
+    final double PIPELINE_SETTLE_SECONDS = 0.3;
+    final double BALL_STOP_TY = -12.0;        // tune: stop when pollen is this low in the image
+    final double BALL_DRIVE_POWER = 0.3;
+    final double BALL_PUSH_SECONDS = 0.6;     // drive a little further so the intake swallows it
+    final double BALL_TIMEOUT_SECONDS = 6.0;
+    final double BALL_CONFIDENCE_MIN = 0.6;
+
+    private final ElapsedTime pipelineTimer = new ElapsedTime();
+    private boolean ballReached = false;
     private Limelight3A limelight = null;
     static final int REDTAGS = 0;
     static final int BLUETAGS = 1;
+    static final int BALL_PIPELINE =2;
+    static final int RED_TAPE_PIPELINE = 3; // change to your real slot numbers
+    static final int BLUE_TAPE_PIPELINE = 4;
+
+    final String POLLEN_CLASS = "pollen";     // must match the label your model uses
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
     public DcMotor frontLeftMotor;
@@ -174,6 +188,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                 if (shootTimer.seconds() >= FEED_TIME_SECONDS + 2.0) {
                     intake.setPower(STOP_SPEED);
                     launcherSmall.setVelocity(STOP_SPEED);
+                    //shotsFired++;
                     shootTimer.reset();
                     autoState = AutoState.DETECT_APRILTAG;
                 }
@@ -223,7 +238,11 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                         autoState= AutoState.MOVE_BACK;
                     }
                     else {
+                        limelight.pipelineSwitch(BALL_PIPELINE);
+                        pipelineTimer.reset();
                         shootTimer.reset();
+                        timer.reset();
+                        ballReached = false;
                         autoState = AutoState.GET_BALLS;
                     }
 
@@ -240,7 +259,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                     shootTimer.reset();
                     timer.reset();
                     if (tagStillVisible) {
-                        autoState = AutoState.MOVE_BACK;
+                        autoState = AutoState.ALIGN;
                     } else {
                         autoState = AutoState.CROSS_FIELD;
                     }
@@ -257,7 +276,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                 }
                 break;
 
-            case MOVE_BACK:
+            /*case MOVE_BACK:
                 if (alliance == Alliance.RED) {
                     move(Direction.LEFT);
                 } else {
@@ -268,7 +287,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                     autoState = AutoState.PARK;
                 }
                 break;
-
+*/
             case PARK:
                 telemetry.addData("Got to Park", "got to park");
                 if (shootTimer.seconds() >= moveTime - 1.0 && alliance == Alliance.RED) {
