@@ -37,8 +37,7 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     // ENCODER CALIBRATION
     // ============================================================
 
-    // TEMPORARY VALUE.
-    // We will calibrate this when you have the robot.
+    // TEMPORARY VALUE. Calibrate with the physical robot.
     private static final double TICKS_PER_INCH = 42.8;
 
     // ============================================================
@@ -46,7 +45,6 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     // ============================================================
 
     // Coordinate system:
-    //
     // 0 degrees   = East
     // 90 degrees  = North
     // 180 degrees = West
@@ -98,163 +96,146 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     @Override
     public void runOpMode() {
 
-        // ========================================================
-        // CONNECT TO DRIVE MOTORS
-        // ========================================================
-
-        leftFrontDrive = hardwareMap.get(
-                DcMotor.class,
-                "frontLeftMotor"
-        );
-
-        rightFrontDrive = hardwareMap.get(
-                DcMotor.class,
-                "frontRightMotor"
-        );
-
-        leftBackDrive = hardwareMap.get(
-                DcMotor.class,
-                "backLeftMotor"
-        );
-
-        rightBackDrive = hardwareMap.get(
-                DcMotor.class,
-                "backRightMotor"
-        );
-
-        // ========================================================
-        // MOTOR DIRECTIONS
-        // ========================================================
-
-        leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
-        rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
-        leftBackDrive.setDirection(DcMotor.Direction.REVERSE);
-        rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
-
-        // ========================================================
-        // BRAKE
-        // ========================================================
-
-        leftFrontDrive.setZeroPowerBehavior(
-                DcMotor.ZeroPowerBehavior.BRAKE
-        );
-
-        rightFrontDrive.setZeroPowerBehavior(
-                DcMotor.ZeroPowerBehavior.BRAKE
-        );
-
-        leftBackDrive.setZeroPowerBehavior(
-                DcMotor.ZeroPowerBehavior.BRAKE
-        );
-
-        rightBackDrive.setZeroPowerBehavior(
-                DcMotor.ZeroPowerBehavior.BRAKE
-        );
-
-        // ========================================================
-        // ENCODERS
-        // ========================================================
-
-        resetEncoders();
-
-        // ========================================================
-        // IMU
-        // ========================================================
-
-        imu = hardwareMap.get(IMU.class, "imu");
-
-        RevHubOrientationOnRobot orientationOnRobot =
-                new RevHubOrientationOnRobot(
-                        RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                        RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
-                );
-
-        imu.initialize(new IMU.Parameters(orientationOnRobot));
-
-        imu.resetYaw();
-
-        // ========================================================
-        // LIMELIGHT INITIALIZATION
-        // ========================================================
-
-        bioBuzzLimelight = new BioBuzzLimelight();
-
         try {
+
+            // ====================================================
+            // CONNECT TO DRIVE MOTORS
+            // ====================================================
+
+            leftFrontDrive = hardwareMap.get(
+                    DcMotor.class,
+                    "frontLeftMotor"
+            );
+
+            rightFrontDrive = hardwareMap.get(
+                    DcMotor.class,
+                    "frontRightMotor"
+            );
+
+            leftBackDrive = hardwareMap.get(
+                    DcMotor.class,
+                    "backLeftMotor"
+            );
+
+            rightBackDrive = hardwareMap.get(
+                    DcMotor.class,
+                    "backRightMotor"
+            );
+
+            // ====================================================
+            // MOTOR DIRECTIONS
+            // ====================================================
+
+            leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
+            rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
+            leftBackDrive.setDirection(DcMotor.Direction.REVERSE);
+            rightBackDrive.setDirection(DcMotor.Direction.FORWARD);
+
+            // ====================================================
+            // BRAKE
+            // ====================================================
+
+            leftFrontDrive.setZeroPowerBehavior(
+                    DcMotor.ZeroPowerBehavior.BRAKE
+            );
+
+            rightFrontDrive.setZeroPowerBehavior(
+                    DcMotor.ZeroPowerBehavior.BRAKE
+            );
+
+            leftBackDrive.setZeroPowerBehavior(
+                    DcMotor.ZeroPowerBehavior.BRAKE
+            );
+
+            rightBackDrive.setZeroPowerBehavior(
+                    DcMotor.ZeroPowerBehavior.BRAKE
+            );
+
+            // ====================================================
+            // ENCODERS
+            // ====================================================
+
+            resetEncoders();
+
+            // ====================================================
+            // IMU
+            // ====================================================
+
+            imu = hardwareMap.get(IMU.class, "imu");
+
+            RevHubOrientationOnRobot orientationOnRobot =
+                    new RevHubOrientationOnRobot(
+                            RevHubOrientationOnRobot.LogoFacingDirection.UP,
+                            RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
+                    );
+
+            imu.initialize(new IMU.Parameters(orientationOnRobot));
+            imu.resetYaw();
+
+            // ====================================================
+            // LIMELIGHT INITIALIZATION
+            // ====================================================
+
+            bioBuzzLimelight = new BioBuzzLimelight();
 
             bioBuzzLimelight.initialize(hardwareMap);
 
             telemetry.addLine("Limelight initialized.");
 
-        } catch (RuntimeException e) {
+            // ====================================================
+            // SET INITIAL POSITION
+            // ====================================================
 
-            telemetry.addLine(
-                    "ERROR: Limelight initialization failed!"
-            );
+            robotX = START_ROBOT_X;
+            robotY = START_ROBOT_Y;
+            robotHeading = START_ROBOT_HEADING;
 
-            telemetry.addData("Reason", e.getMessage());
+            // ====================================================
+            // SHOW STARTING INFORMATION
+            // ====================================================
+
+            telemetry.addLine("BioBuzz Auto Navigation");
+            telemetry.addLine("-----------------------");
+
+            telemetry.addData("Starting X", robotX);
+            telemetry.addData("Starting Y", robotY);
+            telemetry.addData("Starting Heading", robotHeading);
+
+            telemetry.addLine("");
+            telemetry.addLine("Ball 1:");
+            telemetry.addData("X", BALL_1_X);
+            telemetry.addData("Y", BALL_1_Y);
+
+            telemetry.addLine("");
+            telemetry.addLine("Ball 2:");
+            telemetry.addData("X", BALL_2_X);
+            telemetry.addData("Y", BALL_2_Y);
+
+            telemetry.addLine("");
+            telemetry.addLine("Ball 3:");
+            telemetry.addData("X", BALL_3_X);
+            telemetry.addData("Y", BALL_3_Y);
+
+            telemetry.addLine("");
+            telemetry.addLine("Limelight initialized.");
+            telemetry.addLine("Pipeline 0 will be selected.");
+            telemetry.addLine("Waiting for START...");
+
             telemetry.update();
 
-            stopDrive();
-            return;
-        }
+            // ====================================================
+            // WAIT FOR START
+            // ====================================================
 
-        // ========================================================
-        // SET INITIAL POSITION
-        // ========================================================
+            waitForStart();
 
-        robotX = START_ROBOT_X;
-        robotY = START_ROBOT_Y;
-        robotHeading = START_ROBOT_HEADING;
+            if (isStopRequested()) {
+                return;
+            }
 
-        // ========================================================
-        // SHOW STARTING INFORMATION
-        // ========================================================
-
-        telemetry.addLine("BioBuzz Auto Navigation");
-        telemetry.addLine("-----------------------");
-
-        telemetry.addData("Starting X", robotX);
-        telemetry.addData("Starting Y", robotY);
-        telemetry.addData("Starting Heading", robotHeading);
-
-        telemetry.addLine("");
-        telemetry.addLine("Ball 1:");
-        telemetry.addData("X", BALL_1_X);
-        telemetry.addData("Y", BALL_1_Y);
-
-        telemetry.addLine("");
-        telemetry.addLine("Ball 2:");
-        telemetry.addData("X", BALL_2_X);
-        telemetry.addData("Y", BALL_2_Y);
-
-        telemetry.addLine("");
-        telemetry.addLine("Ball 3:");
-        telemetry.addData("X", BALL_3_X);
-        telemetry.addData("Y", BALL_3_Y);
-
-        telemetry.addLine("");
-        telemetry.addLine("Limelight initialized.");
-        telemetry.addLine("Pipeline 0 will be selected.");
-        telemetry.addLine("Waiting for START...");
-
-        telemetry.update();
-
-        // ========================================================
-        // WAIT FOR START
-        // ========================================================
-
-        waitForStart();
-
-        if (isStopRequested()) {
-            stopDrive();
-            return;
-        }
-
-        // ========================================================
-        // START LIMELIGHT
-        // ========================================================
-
-        try {
+            // ====================================================
+            // START LIMELIGHT
+            // ====================================================
 
             bioBuzzLimelight.start();
 
@@ -262,57 +243,50 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             telemetry.addLine("Using pipeline 0.");
             telemetry.update();
 
-        } catch (RuntimeException e) {
+            // ====================================================
+            // SINGLE BALL NAVIGATION TEST
+            // ====================================================
 
-            telemetry.addLine(
-                    "ERROR: Limelight failed to start!"
-            );
+            if (!navigateToPoint(6, 0, "Test Point")) {
+                return;
+            }
 
-            telemetry.addData("Reason", e.getMessage());
+            stopDrive();
+
+            telemetry.addLine("NAVIGATION TEST COMPLETE!");
             telemetry.update();
 
-            bioBuzzLimelight.stop();
+            sleep(3000);
+
+            // ====================================================
+            // FINISHED
+            // ====================================================
+
+            telemetry.addLine("");
+            telemetry.addLine("======================");
+            telemetry.addLine("AUTONOMOUS COMPLETE");
+            telemetry.addLine("======================");
+
+            telemetry.addData("Final X", robotX);
+            telemetry.addData("Final Y", robotY);
+            telemetry.addData("Final Heading", robotHeading);
+
+            telemetry.update();
+
+            sleep(3000);
+
+        } finally {
+
+            // ====================================================
+            // ALWAYS CLEAN UP MOTORS AND LIMELIGHT
+            // ====================================================
+
             stopDrive();
-            return;
+
+            if (bioBuzzLimelight != null) {
+                bioBuzzLimelight.stop();
+            }
         }
-
-        // ========================================================
-        // SINGLE BALL NAVIGATION TEST
-        // ========================================================
-
-        if (!navigateToPoint(6, 0, "Test Point")) {
-
-            stopDrive();
-            bioBuzzLimelight.stop();
-            return;
-        }
-
-        stopDrive();
-
-        telemetry.addLine("NAVIGATION TEST COMPLETE!");
-        telemetry.update();
-
-        sleep(3000);
-
-        // ========================================================
-        // FINISHED
-        // ========================================================
-
-        stopDrive();
-        bioBuzzLimelight.stop();
-
-        telemetry.addLine("");
-        telemetry.addLine("======================");
-        telemetry.addLine("AUTONOMOUS COMPLETE");
-        telemetry.addLine("======================");
-
-        telemetry.addData("Final X", robotX);
-        telemetry.addData("Final Y", robotY);
-        telemetry.addData("Final Heading", robotHeading);
-
-        telemetry.update();
-
-        sleep(3000);
     }
 
     // ============================================================
@@ -345,8 +319,6 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             return false;
         }
 
-        // DISPLAY CALCULATED ROUTE
-
         telemetry.addLine("");
         telemetry.addLine("======================");
         telemetry.addData("Destination", name);
@@ -368,7 +340,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
         sleep(500);
 
+        // ========================================================
         // EXECUTE MOVEMENT ACTIONS
+        // ========================================================
 
         for (BioBuzzNavigationMath.MovementAction action : plan.actions) {
 
@@ -425,7 +399,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             return false;
         }
 
+        // ========================================================
         // UPDATE ESTIMATED POSITION
+        // ========================================================
 
         robotX = plan.targetX;
         robotY = plan.targetY;
@@ -617,6 +593,11 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
     private boolean driveForward(double distanceInches) {
 
+        if (distanceInches <= 0.001) {
+            stopDrive();
+            return opModeIsActive();
+        }
+
         resetEncoders();
 
         telemetry.addLine("");
@@ -673,8 +654,6 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             telemetry.addLine("WARNING: Drive timed out!");
             telemetry.update();
         }
-
-        stopDrive();
 
         return success;
     }
@@ -754,14 +733,25 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     }
 
     // ============================================================
-    // STOP DRIVE
+    // STOP DRIVE SAFELY
     // ============================================================
 
     private void stopDrive() {
 
-        leftFrontDrive.setPower(0);
-        rightFrontDrive.setPower(0);
-        leftBackDrive.setPower(0);
-        rightBackDrive.setPower(0);
+        if (leftFrontDrive != null) {
+            leftFrontDrive.setPower(0);
+        }
+
+        if (rightFrontDrive != null) {
+            rightFrontDrive.setPower(0);
+        }
+
+        if (leftBackDrive != null) {
+            leftBackDrive.setPower(0);
+        }
+
+        if (rightBackDrive != null) {
+            rightBackDrive.setPower(0);
+        }
     }
 }
