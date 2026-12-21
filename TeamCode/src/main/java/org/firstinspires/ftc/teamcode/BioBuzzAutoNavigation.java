@@ -180,8 +180,6 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
             bioBuzzLimelight.initialize(hardwareMap);
 
-            telemetry.addLine("Limelight initialized.");
-
             // ====================================================
             // SET INITIAL POSITION
             // ====================================================
@@ -241,6 +239,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
             telemetry.addLine("Limelight started.");
             telemetry.addLine("Using pipeline 0.");
+
+            updateLimelightTelemetry();
+
             telemetry.update();
 
             // ====================================================
@@ -256,7 +257,8 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             telemetry.addLine("NAVIGATION TEST COMPLETE!");
             telemetry.update();
 
-            sleep(3000);
+            // Continue displaying camera information.
+            showLimelightForSeconds(3000);
 
             // ====================================================
             // FINISHED
@@ -271,9 +273,11 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             telemetry.addData("Final Y", robotY);
             telemetry.addData("Final Heading", robotHeading);
 
+            updateLimelightTelemetry();
+
             telemetry.update();
 
-            sleep(3000);
+            showLimelightForSeconds(3000);
 
         } finally {
 
@@ -286,6 +290,39 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             if (bioBuzzLimelight != null) {
                 bioBuzzLimelight.stop();
             }
+        }
+    }
+
+    // ============================================================
+    // UPDATE LIMELIGHT TELEMETRY
+    // ============================================================
+
+    private void updateLimelightTelemetry() {
+
+        if (bioBuzzLimelight != null) {
+            bioBuzzLimelight.addTelemetry(telemetry);
+        }
+    }
+
+    // ============================================================
+    // DISPLAY LIMELIGHT INFORMATION FOR A SET TIME
+    // ============================================================
+
+    private void showLimelightForSeconds(long durationMs) {
+
+        long startTime = System.currentTimeMillis();
+
+        while (opModeIsActive()
+                && System.currentTimeMillis() - startTime < durationMs) {
+
+            telemetry.addLine("");
+            telemetry.addLine("CAMERA MONITOR");
+
+            updateLimelightTelemetry();
+
+            telemetry.update();
+
+            idle();
         }
     }
 
@@ -314,6 +351,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
             telemetry.addLine("ERROR: Invalid movement plan!");
             telemetry.addLine("Navigation aborted.");
+
+            updateLimelightTelemetry();
+
             telemetry.update();
 
             return false;
@@ -335,6 +375,8 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         telemetry.addData("Turn Direction", plan.turnDirection);
         telemetry.addData("Turn Amount", plan.turnAmount);
         telemetry.addData("Distance", plan.distance);
+
+        updateLimelightTelemetry();
 
         telemetry.update();
 
@@ -363,6 +405,8 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
                                 "ROUTE STOPPED: Turn failed."
                         );
 
+                        updateLimelightTelemetry();
+
                         telemetry.update();
 
                         return false;
@@ -379,6 +423,8 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
                         telemetry.addLine(
                                 "ROUTE STOPPED: Drive failed."
                         );
+
+                        updateLimelightTelemetry();
 
                         telemetry.update();
 
@@ -414,6 +460,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         telemetry.addData("New X", robotX);
         telemetry.addData("New Y", robotY);
         telemetry.addData("New Heading", robotHeading);
+
+        updateLimelightTelemetry();
+
         telemetry.update();
 
         sleep(500);
@@ -533,6 +582,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         telemetry.addLine("");
         telemetry.addLine("TURNING");
         telemetry.addData("Target", targetHeading);
+
+        updateLimelightTelemetry();
+
         telemetry.update();
 
         long turnStartTime = System.currentTimeMillis();
@@ -565,6 +617,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             telemetry.addData("Current Heading", getCurrentHeading());
             telemetry.addData("Error", error);
             telemetry.addData("Power", turnPower);
+
+            updateLimelightTelemetry();
+
             telemetry.update();
 
             idle();
@@ -579,6 +634,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         if (!reachedTarget && opModeIsActive()) {
 
             telemetry.addLine("WARNING: Turn timed out!");
+
+            updateLimelightTelemetry();
+
             telemetry.update();
         }
 
@@ -603,6 +661,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         telemetry.addLine("");
         telemetry.addLine("DRIVING");
         telemetry.addData("Target Distance", distanceInches);
+
+        updateLimelightTelemetry();
+
         telemetry.update();
 
         long driveStartTime = System.currentTimeMillis();
@@ -640,6 +701,8 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
                     )
             );
 
+            updateLimelightTelemetry();
+
             telemetry.update();
 
             idle();
@@ -652,6 +715,9 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         if (!success && opModeIsActive()) {
 
             telemetry.addLine("WARNING: Drive timed out!");
+
+            updateLimelightTelemetry();
+
             telemetry.update();
         }
 
