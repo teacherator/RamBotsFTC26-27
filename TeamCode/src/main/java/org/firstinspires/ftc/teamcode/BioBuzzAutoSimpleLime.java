@@ -53,6 +53,11 @@ public class BioBuzzAutoSimpleLime extends OpMode {
     static final int RED_TAPE_PIPELINE = 3; // change to your real slot numbers
     static final int BLUE_TAPE_PIPELINE = 4;
 
+    final double TAPE_SEARCH_SECONDS = 1.0;   // how long to look for tape before giving up
+    final double TAPE_STOP_TY = -15.0;        // tune: stop when the tape is this low in the image
+    final double PARK_DRIVE_POWER = 0.3;
+
+    private boolean tapeSeen = false;
     final String POLLEN_CLASS = "pollen";     // must match the label your model uses
     private DcMotorEx launcherBig = null;
     private DcMotorEx launcherSmall = null;
@@ -234,20 +239,18 @@ public class BioBuzzAutoSimpleLime extends OpMode {
 
                 telemetry.addData("Tag still visible", tagStillVisible);
 
-                    if (shotsFired >= MAX_SHOTS) {
-                        autoState= AutoState.MOVE_BACK;
-                    }
-                    else {
-                        limelight.pipelineSwitch(BALL_PIPELINE);
-                        pipelineTimer.reset();
-                        shootTimer.reset();
-                        timer.reset();
-                        ballReached = false;
-                        autoState = AutoState.GET_BALLS;
-                    }
-
-
-                autoState = AutoState.MOVE_BACK;
+                if (shotsFired >= MAX_SHOTS) {
+                    mecanum_drivetrain(0, 0, 0);
+                    limelight.pipelineSwitch(alliance == Alliance.RED ? RED_TAPE_PIPELINE : BLUE_TAPE_PIPELINE);
+                    pipelineTimer.reset();
+                    shootTimer.reset();
+                    timer.reset();
+                    tapeSeen = false;
+                    autoState = AutoState.PARK;
+                } else {
+                    shootTimer.reset();
+                    autoState = AutoState.GET_BALLS;
+                }
                 break;
 
             case GET_BALLS:
@@ -289,7 +292,53 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                 break;
 */
             case PARK:
-                telemetry.addData("Got to Park", "got to park");
+                // give the camera a moment to start the new popeline
+                if (pipelineTimer.seconds() < PIPELINE_SETTLE_SECONDS){
+                    mecanum_drivetrain(0, 0, 0);
+                    break;
+                }
+
+                LLResult tr = limelight.getLatestResult();
+                LLResultTypes.ColorResult tape = null;
+
+                if (tr != null && tr.isValid()) {
+                    for (LLResultTypes.ColorResult c : tr.getColorResults()) {
+                        if (tape == null || c.getTargetArea()>tape.getTargetArea()) {
+                            tape = c;
+                        }
+                    }
+                }
+
+                if (tape !=null) {
+                    tapeSeen = true;
+                    double tapeTx = tape.getTargetXDegrees();
+                    double tapeTy = tape.getTargetYDegrees();
+
+                    telemetry.addData("Tape tx", "%.2f", tapeTx);
+                    telemetry.addData("Tape ty", "%.2f", tapeTy);
+
+                    if (tapeTy <= TAPE_STOP_TY) {
+                        mecanum_drivetrain(0, 0, 0);
+                        autoState = AutoState.DONE;
+                    } else {
+                        double turn = Math.max(-ALIGN_MAX_TURN, Math.min(ALIGN_MAX_TURN, -tapeTx * ALIGN_KP));
+                        mecanum_drivetrain(PARK_DRIVE_POWER, 0, turn);
+                    }
+                } else if (tapeSeen) {
+                    // we were driving at the tape and it dropped out of view which means we got to park
+                    mecanum_drivetrain(0, 0, 0);
+                    autoState = AutoState.DONE;
+                }else if (timer.seconds() >= TAPE_SEARCH_SECONDS) {
+                    mecanum_drivetrain(0, 0, 0);
+                    autoState = AutoState.DONE;
+                } else {
+                    mecanum_drivetrain(0, 0, 0);
+                    telemetry.addData("Park", "looking for tape...");
+
+                }
+                break;
+
+                /*telemetry.addData("Got to Park", "got to park");
                 if (shootTimer.seconds() >= moveTime - 1.0 && alliance == Alliance.RED) {
                     move(Direction.BACKWARD);
                 } else {
@@ -301,7 +350,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                 }
                 autoState = AutoState.DONE;
                 break;
-
+*/
             case DONE:
                 mecanum_drivetrain(0, 0, 0);
                 limelight.stop();
