@@ -28,6 +28,12 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     private IMU imu;
 
     // ============================================================
+    // LIMELIGHT
+    // ============================================================
+
+    private BioBuzzLimelight bioBuzzLimelight;
+
+    // ============================================================
     // ENCODER CALIBRATION
     // ============================================================
 
@@ -45,8 +51,6 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     // 90 degrees  = North
     // 180 degrees = West
     // 270 degrees = South
-    //
-    // Change these values for your starting position.
 
     private static final double START_ROBOT_X = 0;
     private static final double START_ROBOT_Y = 0;
@@ -55,8 +59,6 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     // ============================================================
     // PRESET BALL POSITIONS
     // ============================================================
-
-    // Change these to the actual field coordinates later.
 
     private static final double BALL_1_X = 60;
     private static final double BALL_1_Y = 40;
@@ -89,6 +91,10 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
     private double robotY;
     private double robotHeading;
 
+    // ============================================================
+    // MAIN AUTONOMOUS PROGRAM
+    // ============================================================
+
     @Override
     public void runOpMode() {
 
@@ -118,7 +124,6 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
         // ========================================================
         // MOTOR DIRECTIONS
-        // Same as your TeleOp
         // ========================================================
 
         leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
@@ -130,10 +135,21 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         // BRAKE
         // ========================================================
 
-        leftFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        rightFrontDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        leftBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        rightBackDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        leftFrontDrive.setZeroPowerBehavior(
+                DcMotor.ZeroPowerBehavior.BRAKE
+        );
+
+        rightFrontDrive.setZeroPowerBehavior(
+                DcMotor.ZeroPowerBehavior.BRAKE
+        );
+
+        leftBackDrive.setZeroPowerBehavior(
+                DcMotor.ZeroPowerBehavior.BRAKE
+        );
+
+        rightBackDrive.setZeroPowerBehavior(
+                DcMotor.ZeroPowerBehavior.BRAKE
+        );
 
         // ========================================================
         // ENCODERS
@@ -155,8 +171,32 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
         imu.initialize(new IMU.Parameters(orientationOnRobot));
 
-        // Reset the IMU heading to zero.
         imu.resetYaw();
+
+        // ========================================================
+        // LIMELIGHT INITIALIZATION
+        // ========================================================
+
+        bioBuzzLimelight = new BioBuzzLimelight();
+
+        try {
+
+            bioBuzzLimelight.initialize(hardwareMap);
+
+            telemetry.addLine("Limelight initialized.");
+
+        } catch (RuntimeException e) {
+
+            telemetry.addLine(
+                    "ERROR: Limelight initialization failed!"
+            );
+
+            telemetry.addData("Reason", e.getMessage());
+            telemetry.update();
+
+            stopDrive();
+            return;
+        }
 
         // ========================================================
         // SET INITIAL POSITION
@@ -172,6 +212,7 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
 
         telemetry.addLine("BioBuzz Auto Navigation");
         telemetry.addLine("-----------------------");
+
         telemetry.addData("Starting X", robotX);
         telemetry.addData("Starting Y", robotY);
         telemetry.addData("Starting Heading", robotHeading);
@@ -192,7 +233,10 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
         telemetry.addData("Y", BALL_3_Y);
 
         telemetry.addLine("");
+        telemetry.addLine("Limelight initialized.");
+        telemetry.addLine("Pipeline 0 will be selected.");
         telemetry.addLine("Waiting for START...");
+
         telemetry.update();
 
         // ========================================================
@@ -206,36 +250,66 @@ public class BioBuzzAutoNavigation extends LinearOpMode {
             return;
         }
 
-   
-     // ========================================================
-// SINGLE BALL NAVIGATION TEST
-// ========================================================
+        // ========================================================
+        // START LIMELIGHT
+        // ========================================================
 
-if (!navigateToPoint(6, 0, "Test Point")) {
-    stopDrive();
-    return;
-}
+        try {
 
-stopDrive();
+            bioBuzzLimelight.start();
 
-telemetry.addLine("NAVIGATION TEST COMPLETE!");
-telemetry.update();
+            telemetry.addLine("Limelight started.");
+            telemetry.addLine("Using pipeline 0.");
+            telemetry.update();
 
-sleep(3000);
+        } catch (RuntimeException e) {
+
+            telemetry.addLine(
+                    "ERROR: Limelight failed to start!"
+            );
+
+            telemetry.addData("Reason", e.getMessage());
+            telemetry.update();
+
+            bioBuzzLimelight.stop();
+            stopDrive();
+            return;
+        }
+
+        // ========================================================
+        // SINGLE BALL NAVIGATION TEST
+        // ========================================================
+
+        if (!navigateToPoint(6, 0, "Test Point")) {
+
+            stopDrive();
+            bioBuzzLimelight.stop();
+            return;
+        }
+
+        stopDrive();
+
+        telemetry.addLine("NAVIGATION TEST COMPLETE!");
+        telemetry.update();
+
+        sleep(3000);
 
         // ========================================================
         // FINISHED
         // ========================================================
 
         stopDrive();
+        bioBuzzLimelight.stop();
 
         telemetry.addLine("");
         telemetry.addLine("======================");
         telemetry.addLine("AUTONOMOUS COMPLETE");
         telemetry.addLine("======================");
+
         telemetry.addData("Final X", robotX);
         telemetry.addData("Final Y", robotY);
         telemetry.addData("Final Heading", robotHeading);
+
         telemetry.update();
 
         sleep(3000);
@@ -250,8 +324,7 @@ sleep(3000);
             double targetY,
             String name
     ) {
-       
-        // Ask the math file to calculate the route.
+
         BioBuzzNavigationMath.MovementPlan plan =
                 BioBuzzNavigationMath.createMovementPlan(
                         robotX,
@@ -260,33 +333,43 @@ sleep(3000);
                         targetX,
                         targetY
                 );
-// Make sure the calculator produced a valid movement plan.
-if (!validateMovementPlan(plan)) {
-    stopDrive();
-    telemetry.addLine("ERROR: Invalid movement plan!");
-    telemetry.addLine("Navigation aborted.");
-    telemetry.update();
-    return false;
-}
-        // Display the calculated route.
+
+        if (!validateMovementPlan(plan)) {
+
+            stopDrive();
+
+            telemetry.addLine("ERROR: Invalid movement plan!");
+            telemetry.addLine("Navigation aborted.");
+            telemetry.update();
+
+            return false;
+        }
+
+        // DISPLAY CALCULATED ROUTE
+
         telemetry.addLine("");
         telemetry.addLine("======================");
         telemetry.addData("Destination", name);
         telemetry.addLine("======================");
+
         telemetry.addData("Starting X", plan.startX);
         telemetry.addData("Starting Y", plan.startY);
         telemetry.addData("Starting Heading", plan.startHeading);
+
         telemetry.addData("Target X", plan.targetX);
         telemetry.addData("Target Y", plan.targetY);
+
         telemetry.addData("Target Angle", plan.targetAngle);
         telemetry.addData("Turn Direction", plan.turnDirection);
         telemetry.addData("Turn Amount", plan.turnAmount);
         telemetry.addData("Distance", plan.distance);
+
         telemetry.update();
 
         sleep(500);
 
-        // Execute the actions calculated by BioBuzzNavigationMath.
+        // EXECUTE MOVEMENT ACTIONS
+
         for (BioBuzzNavigationMath.MovementAction action : plan.actions) {
 
             if (!opModeIsActive()) {
@@ -295,28 +378,43 @@ if (!validateMovementPlan(plan)) {
             }
 
             switch (action.type) {
+
                 case TURN_TO_HEADING:
-                    // Actually turn the robot using the IMU.
+
                     if (!turnToHeading(action.value)) {
+
                         stopDrive();
-                        telemetry.addLine("ROUTE STOPPED: Turn failed.");
+
+                        telemetry.addLine(
+                                "ROUTE STOPPED: Turn failed."
+                        );
+
                         telemetry.update();
+
                         return false;
                     }
+
                     break;
 
-              case DRIVE_FORWARD:
-    // Actually drive using the motor encoders.
-    if (!driveForward(action.value)) {
-        stopDrive();
-        telemetry.addLine("ROUTE STOPPED: Drive failed.");
-        telemetry.update();
-        return false;
-    }
-    break;
+                case DRIVE_FORWARD:
+
+                    if (!driveForward(action.value)) {
+
+                        stopDrive();
+
+                        telemetry.addLine(
+                                "ROUTE STOPPED: Drive failed."
+                        );
+
+                        telemetry.update();
+
+                        return false;
+                    }
+
+                    break;
 
                 case STOP:
-                    // Stop all four drive motors.
+
                     stopDrive();
                     break;
             }
@@ -327,7 +425,8 @@ if (!validateMovementPlan(plan)) {
             return false;
         }
 
-        // Update the estimated position after completing the route.
+        // UPDATE ESTIMATED POSITION
+
         robotX = plan.targetX;
         robotY = plan.targetY;
         robotHeading = plan.targetAngle;
@@ -342,70 +441,88 @@ if (!validateMovementPlan(plan)) {
         telemetry.update();
 
         sleep(500);
+
         return opModeIsActive();
     }
-// ============================================================
-// VALIDATE MOVEMENT PLAN
-// ============================================================
 
-private boolean validateMovementPlan(
-        BioBuzzNavigationMath.MovementPlan plan) {
+    // ============================================================
+    // VALIDATE MOVEMENT PLAN
+    // ============================================================
 
-    if (plan == null) {
-        return false;
+    private boolean validateMovementPlan(
+            BioBuzzNavigationMath.MovementPlan plan
+    ) {
+
+        if (plan == null) {
+            return false;
+        }
+
+        if (Double.isNaN(plan.startX)
+                || Double.isInfinite(plan.startX)
+                || Double.isNaN(plan.startY)
+                || Double.isInfinite(plan.startY)
+                || Double.isNaN(plan.startHeading)
+                || Double.isInfinite(plan.startHeading)
+                || Double.isNaN(plan.targetX)
+                || Double.isInfinite(plan.targetX)
+                || Double.isNaN(plan.targetY)
+                || Double.isInfinite(plan.targetY)
+                || Double.isNaN(plan.targetAngle)
+                || Double.isInfinite(plan.targetAngle)
+                || Double.isNaN(plan.distance)
+                || Double.isInfinite(plan.distance)) {
+
+            return false;
+        }
+
+        if (plan.distance < 0) {
+            return false;
+        }
+
+        if (plan.targetAngle < 0 || plan.targetAngle >= 360) {
+            return false;
+        }
+
+        if (plan.actions == null || plan.actions.length != 3) {
+            return false;
+        }
+
+        if (plan.actions[0] == null
+                || plan.actions[0].type
+                != BioBuzzNavigationMath.ActionType.TURN_TO_HEADING
+                || Math.abs(
+                        plan.actions[0].value - plan.targetAngle
+                ) > 0.001) {
+
+            return false;
+        }
+
+        if (plan.actions[1] == null
+                || plan.actions[1].type
+                != BioBuzzNavigationMath.ActionType.DRIVE_FORWARD
+                || Math.abs(
+                        plan.actions[1].value - plan.distance
+                ) > 0.001) {
+
+            return false;
+        }
+
+        if (plan.actions[2] == null
+                || plan.actions[2].type
+                != BioBuzzNavigationMath.ActionType.STOP) {
+
+            return false;
+        }
+
+        return true;
     }
 
-    // Check that all coordinates and measurements are valid.
-    if (Double.isNaN(plan.startX) || Double.isInfinite(plan.startX)
-            || Double.isNaN(plan.startY) || Double.isInfinite(plan.startY)
-            || Double.isNaN(plan.startHeading) || Double.isInfinite(plan.startHeading)
-            || Double.isNaN(plan.targetX) || Double.isInfinite(plan.targetX)
-            || Double.isNaN(plan.targetY) || Double.isInfinite(plan.targetY)
-            || Double.isNaN(plan.targetAngle) || Double.isInfinite(plan.targetAngle)
-            || Double.isNaN(plan.distance) || Double.isInfinite(plan.distance)) {
-        return false;
-    }
-
-    // Distance cannot be negative.
-    if (plan.distance < 0) {
-        return false;
-    }
-
-    // Heading must be between 0 and 360 degrees.
-    if (plan.targetAngle < 0 || plan.targetAngle >= 360) {
-        return false;
-    }
-
-    // Check that movement actions exist.
-    if (plan.actions == null || plan.actions.length != 3) {
-        return false;
-    }
-
-    // Check the order and contents of the actions.
-    if (plan.actions[0] == null
-            || plan.actions[0].type != BioBuzzNavigationMath.ActionType.TURN_TO_HEADING
-            || Math.abs(plan.actions[0].value - plan.targetAngle) > 0.001) {
-        return false;
-    }
-
-    if (plan.actions[1] == null
-            || plan.actions[1].type != BioBuzzNavigationMath.ActionType.DRIVE_FORWARD
-            || Math.abs(plan.actions[1].value - plan.distance) > 0.001) {
-        return false;
-    }
-
-    if (plan.actions[2] == null
-            || plan.actions[2].type != BioBuzzNavigationMath.ActionType.STOP) {
-        return false;
-    }
-
-    return true;
-}
     // ============================================================
     // GET CURRENT IMU HEADING
     // ============================================================
 
     private double getCurrentHeading() {
+
         return imu
                 .getRobotYawPitchRollAngles()
                 .getYaw(AngleUnit.DEGREES);
@@ -416,6 +533,7 @@ private boolean validateMovementPlan(
     // ============================================================
 
     private double getHeadingError(double targetHeading) {
+
         double currentHeading = getCurrentHeading();
         double error = targetHeading - currentHeading;
 
@@ -435,12 +553,14 @@ private boolean validateMovementPlan(
     // ============================================================
 
     private boolean turnToHeading(double targetHeading) {
+
         telemetry.addLine("");
         telemetry.addLine("TURNING");
         telemetry.addData("Target", targetHeading);
         telemetry.update();
 
         long turnStartTime = System.currentTimeMillis();
+
         boolean reachedTarget = false;
 
         while (opModeIsActive()
@@ -448,55 +568,55 @@ private boolean validateMovementPlan(
 
             double error = getHeadingError(targetHeading);
 
-            // CLOSE ENOUGH
             if (Math.abs(error) <= 2) {
                 reachedTarget = true;
                 break;
             }
 
-            // PROPORTIONAL TURN POWER
             double turnPower = error * 0.01;
-            turnPower = Math.max(-0.5, Math.min(0.5, turnPower));
 
-            // TURN
+            turnPower = Math.max(
+                    -0.5,
+                    Math.min(0.5, turnPower)
+            );
+
             leftFrontDrive.setPower(-turnPower);
             rightFrontDrive.setPower(turnPower);
             leftBackDrive.setPower(-turnPower);
             rightBackDrive.setPower(turnPower);
 
-            // TELEMETRY
             telemetry.addData("Target Heading", targetHeading);
             telemetry.addData("Current Heading", getCurrentHeading());
             telemetry.addData("Error", error);
             telemetry.addData("Power", turnPower);
             telemetry.update();
 
-            // Yield briefly so the OpMode loop can process updates.
             idle();
         }
 
-        // Recheck the heading after the loop in case it reached the target
-        // on the final iteration.
         if (opModeIsActive()
                 && Math.abs(getHeadingError(targetHeading)) <= 2) {
+
             reachedTarget = true;
         }
 
         if (!reachedTarget && opModeIsActive()) {
+
             telemetry.addLine("WARNING: Turn timed out!");
             telemetry.update();
         }
 
         stopDrive();
+
         return reachedTarget && opModeIsActive();
     }
 
-    
     // ============================================================
     // DRIVE FORWARD
     // ============================================================
 
     private boolean driveForward(double distanceInches) {
+
         resetEncoders();
 
         telemetry.addLine("");
@@ -504,8 +624,8 @@ private boolean validateMovementPlan(
         telemetry.addData("Target Distance", distanceInches);
         telemetry.update();
 
-        // Safety timeout: allow up to 10 seconds per drive command.
         long driveStartTime = System.currentTimeMillis();
+
         boolean reachedTarget = false;
 
         while (opModeIsActive()
@@ -513,13 +633,11 @@ private boolean validateMovementPlan(
 
             double distance = getDistanceTraveled();
 
-            // TARGET REACHED
             if (distance >= distanceInches) {
                 reachedTarget = true;
                 break;
             }
 
-            // DRIVE POWER
             double drivePower = 0.2;
 
             leftFrontDrive.setPower(drivePower);
@@ -527,16 +645,20 @@ private boolean validateMovementPlan(
             leftBackDrive.setPower(drivePower);
             rightBackDrive.setPower(drivePower);
 
-            // TELEMETRY
             telemetry.addData("Target", distanceInches);
             telemetry.addData("Distance", distance);
+
             telemetry.addData(
                     "Time Remaining (ms)",
                     Math.max(
                             0,
-                            10000 - (System.currentTimeMillis() - driveStartTime)
+                            10000 - (
+                                    System.currentTimeMillis()
+                                            - driveStartTime
+                            )
                     )
             );
+
             telemetry.update();
 
             idle();
@@ -544,34 +666,56 @@ private boolean validateMovementPlan(
 
         stopDrive();
 
-  // Check whether the robot actually reached the target.
-boolean success = reachedTarget && opModeIsActive();
+        boolean success = reachedTarget && opModeIsActive();
 
-if (!success && opModeIsActive()) {
-    telemetry.addLine("WARNING: Drive timed out!");
-    telemetry.update();
-}
+        if (!success && opModeIsActive()) {
 
-stopDrive();
-return success;
-}
-    
+            telemetry.addLine("WARNING: Drive timed out!");
+            telemetry.update();
+        }
 
+        stopDrive();
+
+        return success;
+    }
 
     // ============================================================
     // RESET ENCODERS
     // ============================================================
 
     private void resetEncoders() {
-        leftFrontDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightFrontDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        leftBackDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightBackDrive.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
 
-        leftFrontDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        rightFrontDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        leftBackDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        rightBackDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        leftFrontDrive.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER
+        );
+
+        rightFrontDrive.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER
+        );
+
+        leftBackDrive.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER
+        );
+
+        rightBackDrive.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER
+        );
+
+        leftFrontDrive.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER
+        );
+
+        rightFrontDrive.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER
+        );
+
+        leftBackDrive.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER
+        );
+
+        rightBackDrive.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER
+        );
     }
 
     // ============================================================
@@ -579,12 +723,25 @@ return success;
     // ============================================================
 
     private double getAverageEncoderTicks() {
-        double leftFront = Math.abs(leftFrontDrive.getCurrentPosition());
-        double rightFront = Math.abs(rightFrontDrive.getCurrentPosition());
-        double leftBack = Math.abs(leftBackDrive.getCurrentPosition());
-        double rightBack = Math.abs(rightBackDrive.getCurrentPosition());
 
-        return (leftFront + rightFront + leftBack + rightBack) / 4.0;
+        double leftFront =
+                Math.abs(leftFrontDrive.getCurrentPosition());
+
+        double rightFront =
+                Math.abs(rightFrontDrive.getCurrentPosition());
+
+        double leftBack =
+                Math.abs(leftBackDrive.getCurrentPosition());
+
+        double rightBack =
+                Math.abs(rightBackDrive.getCurrentPosition());
+
+        return (
+                leftFront
+                        + rightFront
+                        + leftBack
+                        + rightBack
+        ) / 4.0;
     }
 
     // ============================================================
@@ -592,6 +749,7 @@ return success;
     // ============================================================
 
     private double getDistanceTraveled() {
+
         return getAverageEncoderTicks() / TICKS_PER_INCH;
     }
 
@@ -600,6 +758,7 @@ return success;
     // ============================================================
 
     private void stopDrive() {
+
         leftFrontDrive.setPower(0);
         rightFrontDrive.setPower(0);
         leftBackDrive.setPower(0);
