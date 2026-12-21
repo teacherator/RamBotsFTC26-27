@@ -164,7 +164,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
 
                     if (Math.abs(tx) <= ALIGN_DEADBAND_DEG) {
                         mecanum_drivetrain(0, 0, 0);
-                       // autoState = AutoState.SPIN_UP;
+                        autoState = AutoState.SPIN_UP;
                     } else {
                         double turn = Math.max(-ALIGN_MAX_TURN, Math.min(ALIGN_MAX_TURN, -tx * ALIGN_KP));
                         mecanum_drivetrain(0, 0, turn);
@@ -176,7 +176,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
 
                 if (timer.seconds() >= ALIGN_TIMEOUT_SECONDS) {
                     mecanum_drivetrain(0, 0, 0);
-                   // autoState = AutoState.SPIN_UP;
+                    autoState = AutoState.SPIN_UP;
                 }
                 break;
 
@@ -200,6 +200,8 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                 break;
 
             case DETECT_APRILTAG:
+
+
                 if (shootTimer.seconds() >= SETTLE_SECONDS) {
                     LLResult r = limelight.getLatestResult();
                     tagStillVisible = r != null && r.isValid()
@@ -252,7 +254,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                     autoState = AutoState.GET_BALLS;
                 }
                 break;
-
+            //we need to set the pipeline hear to look for pollen and then orient towards the pollen before or while moving
             case GET_BALLS:
                 intake.setPower (1.0);
                 move (Direction.FORWARD);
@@ -270,6 +272,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                 break;
 
             case CROSS_FIELD:
+                //not sure about this. is it meant to cross to the other hive to shoot?
                 //flip LEFT?RIGHT if it goes the wrong way for your field
                 move (alliance == Alliance.RED ? Direction.LEFT : Direction.RIGHT);
                 if (shootTimer.seconds() >= CROSS_FIELD_SECONDS) {
@@ -292,7 +295,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                 break;
 */
             case PARK:
-                // give the camera a moment to start the new popeline
+                // give the camera a moment to start the new pipeline
                 if (pipelineTimer.seconds() < PIPELINE_SETTLE_SECONDS){
                     mecanum_drivetrain(0, 0, 0);
                     break;
