@@ -6,11 +6,6 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
-import org.firstinspires.ftc.robotcore.external.navigation.Position;
-
 import java.util.List;
 
 public class BioBuzzLimelight {
@@ -24,7 +19,6 @@ public class BioBuzzLimelight {
 
     private static final String LIMELIGHT_NAME = "limelight";
 
-    // Reject old camera results.
     private static final long MAX_RESULT_AGE_MS = 250;
 
     private Limelight3A limelight;
@@ -32,22 +26,7 @@ public class BioBuzzLimelight {
     private boolean initialized = false;
     private boolean started = false;
 
-    // ============================================================
-    // ROBOT POSITION DATA
-    // ============================================================
-
-    public static class RobotPose {
-
-        public final double x;
-        public final double y;
-        public final double heading;
-
-        public RobotPose(double x, double y, double heading) {
-            this.x = x;
-            this.y = y;
-            this.heading = heading;
-        }
-    }
+    private int requestedPipeline = PIPELINE_0;
 
     // ============================================================
     // INITIALIZE LIMELIGHT
@@ -66,7 +45,7 @@ public class BioBuzzLimelight {
     }
 
     // ============================================================
-    // START CAMERA
+    // START LIMELIGHT
     // ============================================================
 
     public void start() {
@@ -77,10 +56,25 @@ public class BioBuzzLimelight {
             );
         }
 
-        limelight.pipelineSwitch(PIPELINE_0);
+        if (!limelight.pipelineSwitch(PIPELINE_0)) {
+            throw new IllegalStateException(
+                    "Could not select Limelight pipeline 0."
+            );
+        }
+
+        requestedPipeline = PIPELINE_0;
+
         limelight.start();
 
         started = true;
+    }
+
+    // ============================================================
+    // CHECK CAMERA STATE
+    // ============================================================
+
+    public boolean isStarted() {
+        return started;
     }
 
     // ============================================================
@@ -93,22 +87,27 @@ public class BioBuzzLimelight {
             return false;
         }
 
-        if (pipeline != PIPELINE_0 && pipeline != PIPELINE_1) {
+        if (pipeline != PIPELINE_0
+                && pipeline != PIPELINE_1) {
             return false;
         }
 
-        limelight.pipelineSwitch(pipeline);
+        boolean accepted = limelight.pipelineSwitch(pipeline);
 
-        return true;
+        if (accepted) {
+            requestedPipeline = pipeline;
+        }
+
+        return accepted;
     }
 
     // ============================================================
-    // GET LATEST CAMERA RESULT
+    // GET LATEST VALID RESULT
     // ============================================================
 
     public LLResult getLatestResult() {
 
-        if (!started) {
+        if (!started || limelight == null) {
             return null;
         }
 
@@ -118,7 +117,14 @@ public class BioBuzzLimelight {
             return null;
         }
 
-        if (result.getStaleness() > MAX_RESULT_AGE_MS) {
+        long age = result.getStaleness();
+
+        if (age < 0 || age > MAX_RESULT_AGE_MS) {
+            return null;
+        }
+
+        // Ignore results from the previous pipeline.
+        if (result.getPipelineIndex() != requestedPipeline) {
             return null;
         }
 
@@ -133,6 +139,11 @@ public class BioBuzzLimelight {
 
         LLResult result = getLatestResult();
 
+        return hasAprilTag(result);
+    }
+
+    private boolean hasAprilTag(LLResult result) {
+
         if (result == null) {
             return false;
         }
@@ -144,71 +155,7 @@ public class BioBuzzLimelight {
     }
 
     // ============================================================
-    // GET ROBOT FIELD POSITION
-    // ============================================================
-
-    public RobotPose getRobotPose() {
-
-        LLResult result = getLatestResult();
-
-        if (result == null) {
-            return null;
-        }
-
-        Pose3D pose = result.getBotpose();
-
-        if (pose == null) {
-            return null;
-        }
-
-        Position position = pose.getPosition();
-
-        double xInches = DistanceUnit.INCH.fromUnit(
-                position.unit,
-                position.x
-        );
-
-        double yInches = DistanceUnit.INCH.fromUnit(
-                position.unit,
-                position.y
-        );
-
-        double heading = pose.getOrientation().getYaw(
-                AngleUnit.DEGREES
-        );
-
-        heading = normalizeHeading(heading);
-
-        if (!isFinite(xInches)
-                || !isFinite(yInches)
-                || !isFinite(heading)) {
-            return null;
-        }
-
-        return new RobotPose(
-                xInches,
-                yInches,
-                heading
-        );
-    }
-
-    // ============================================================
-    // GET HORIZONTAL TARGET ANGLE
-    // ============================================================
-
-    public Double getTargetAngleX() {
-
-        LLResult result = getLatestResult();
-
-        if (result == null || !hasAprilTag()) {
-            return null;
-        }
-
-        return result.getTx();
-    }
-
-    // ============================================================
-    // GET DETECTED APRILTAG IDS
+    // GET APRILTAG IDS
     // ============================================================
 
     public int[] getDetectedAprilTagIds() {
@@ -236,6 +183,28 @@ public class BioBuzzLimelight {
     }
 
     // ============================================================
+    // GET HORIZONTAL TARGET ANGLE
+    // ============================================================
+
+    public Double getTargetAngleX() {
+
+        LLResult result = getLatestResult();
+
+        if (!hasAprilTag(result)) {
+            return null;
+        }
+
+        double angle = result.getTx();
+
+        if (Double.isNaN(angle)
+                || Double.isInfinite(angle)) {
+            return null;
+        }
+
+        return angle;
+    }
+
+    // ============================================================
     // GET ACTIVE PIPELINE
     // ============================================================
 
@@ -251,30 +220,6 @@ public class BioBuzzLimelight {
     }
 
     // ============================================================
-    // NORMALIZE HEADING
-    // ============================================================
-
-    private double normalizeHeading(double heading) {
-
-        heading = heading % 360;
-
-        if (heading < 0) {
-            heading += 360;
-        }
-
-        return heading;
-    }
-
-    // ============================================================
-    // CHECK VALID NUMBERS
-    // ============================================================
-
-    private boolean isFinite(double value) {
-        return !Double.isNaN(value)
-                && !Double.isInfinite(value);
-    }
-
-    // ============================================================
     // STOP LIMELIGHT
     // ============================================================
 
@@ -287,4 +232,3 @@ public class BioBuzzLimelight {
         started = false;
     }
 }
-
