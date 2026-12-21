@@ -248,7 +248,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
                     shootTimer.reset();
                     timer.reset();
                     tapeSeen = false;
-                    autoState = AutoState.PARK;
+                    autoState = AutoState.PARK;// this also might be wrong because it goes to look for parking (and I might want this on the else statement
                 } else {
                     shootTimer.reset();
                     autoState = AutoState.GET_BALLS;
@@ -274,7 +274,7 @@ public class BioBuzzAutoSimpleLime extends OpMode {
             case CROSS_FIELD:
                 //not sure about this. is it meant to cross to the other hive to shoot?
                 //flip LEFT?RIGHT if it goes the wrong way for your field
-                move (alliance == Alliance.RED ? Direction.LEFT : Direction.RIGHT);
+                move (alliance == Alliance.RED ? Direction.LEFT : Direction.RIGHT); //idk if this whole case is correct
                 if (shootTimer.seconds() >= CROSS_FIELD_SECONDS) {
                     mecanum_drivetrain (0, 0, 0);
                     timer.reset();
